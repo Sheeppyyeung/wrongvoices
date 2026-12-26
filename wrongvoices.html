@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrong Voices</title>
+<meta name="claude:search" content="Wrong Voices is a party dubbing game for phones. One or two players record silly voices over short cartoon scenes, then watch the finished dub together, get a timing score and vote for the best voice. Play on one phone by passing it, or on two phones with a room code. Red theatre look with bold cartoon puppets. Your own videos, or a pasted YouTube link on a self-hosted copy, can be dubbed too. Also known as a voice-over, dub or fandub game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
+<style>
+/* Theatre red leads, pink panel supports, cobalt is the one accent. One palette in both themes. */
+:root{color-scheme:light;--red:#d6242f;--deep:#8e0f22;--pink:#ffdfe6;--card:#fff5f7;--ink:#2b0711;--soft:#7a3344;--blue:#1d3fe0;--a:#1d3fe0;--b:#c2410c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+h1,h2,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0}
+h2{font-size:24px}p{margin:0}
+button{font:800 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;border:0;border-radius:14px;min-height:48px;padding:10px 16px;background:#fff;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--blue);color:#fff}.quiet{background:none;color:var(--soft);text-decoration:underline;min-height:44px;padding:6px 10px}
+input,textarea{font:700 16px/1.3 Figtree,system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid #e3a9b5;border-radius:12px;padding:10px 12px;width:100%;min-height:48px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+header{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;color:#fff;--claude-color:#fff;--claude-background:transparent}
+header h1{font-size:19px;flex:1;white-space:nowrap}
+header button{background:none;color:#fff;min-height:44px;padding:4px 8px;font-size:15px}
+#stage{position:relative;justify-self:center;width:min(100vw,50dvh);aspect-ratio:1;background:#000;overflow:hidden}
+#stage canvas{width:100%;height:100%;display:block}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;pointer-events:none}
+#ytbox{position:absolute;left:0;right:0;top:50%;height:max(200px,56.25%);transform:translateY(-50%);visibility:hidden;background:#000}#ytbox iframe{width:100%;height:100%;border:0;display:block}
+#live{position:absolute;top:10px;right:10px;background:var(--red);color:#fff;border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px}
+#panel{background:var(--pink);overflow-y:auto;padding:16px max(16px,calc(50vw - 300px)) 24px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 130px}
+.mode{display:flex;gap:10px}.mode button{flex:1;text-align:left;padding:14px;display:grid;gap:4px}
+.mode b{font:400 19px/1.1 "Bowlby One",Impact,sans-serif}.mode span{font-weight:500;font-size:14px;color:var(--soft)}
+.mode .go span{color:#dfe5ff}
+.small{font-size:14px;color:var(--soft)}
+@media(min-width:800px) and (min-height:480px){
+ #app{grid-template:48px minmax(0,1fr)/minmax(0,1.15fr) minmax(320px,1fr)}
+ header{grid-column:1/-1}#stage{width:min(100%,calc(100dvh - 48px));align-self:center}#panel{padding:28px;justify-content:center}#panel.top{justify-content:flex-start}}
+@media(max-height:480px) and (orientation:landscape){
+ #app{grid-template:44px minmax(0,1fr)/auto minmax(0,1fr)}header{grid-column:1/-1;height:44px}#stage{width:calc(100dvh - 44px)}#panel{padding:12px 16px}}
+</style>
+<div id="app">
+ <header><button id="back" hidden>Leave</button><h1>Wrong Voices</h1><span id="roomtag" class="small" style="color:#fff"></span><claude-share></claude-share></header>
+ <div id="stage"><canvas id="cv" width="960" height="960" role="img" aria-label="The scene you are dubbing"></canvas><div id="ytbox"><div id="yt"></div></div><div id="count" class="big"></div><div id="live" hidden>Recording</div></div>
+ <style>
+ .clips{display:grid;grid-auto-flow:column;grid-auto-columns:124px;gap:10px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity;flex:none}
+ .clips button{padding:0;overflow:hidden;text-align:left;border:4px solid #fff;scroll-snap-align:start;font-size:14px}
+ .clips button[aria-pressed=true]{border-color:var(--blue)}
+ .clips canvas{width:100%;display:block;aspect-ratio:1.25}.clips span{display:block;padding:6px 8px;min-height:44px}
+ .seg{display:flex;background:#fff;border-radius:14px;padding:4px;gap:4px;flex:none}.seg button{flex:1;min-height:44px;background:none;padding:6px 8px;font-size:15px}
+ .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+ .cast{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.cast label{font-weight:800;font-size:14px;display:grid;gap:4px}
+ .line{font:400 clamp(19px,5.6vw,26px)/1.2 "Bowlby One",Impact,sans-serif;background:linear-gradient(90deg,var(--c) calc(var(--p,0)*100%),#8a5463 0);-webkit-background-clip:text;background-clip:text;color:transparent}
+ .cue{height:22px;border-radius:99px;background:#f3bcc8;position:relative;overflow:hidden;flex:none}
+ .cue i{position:absolute;top:0;bottom:0;background:var(--c);opacity:.35}.cue b{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:var(--ink)}
+ .cue s{position:absolute;bottom:0;width:4px;background:var(--c)}
+ .dots{display:flex;gap:5px;flex:none}.dots i{flex:1;height:7px;border-radius:9px;background:#f0b4c1}.dots i.on{background:var(--ink)}.dots i.ok{background:var(--blue)}
+ .chips{display:flex;gap:8px;overflow-x:auto;flex:none;padding:2px}.chips button{flex:none;min-height:44px;font-size:15px;padding:6px 14px}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+ .rec{background:var(--red);color:#fff;font-size:19px;min-height:60px}
+ .code{font-size:52px;letter-spacing:.12em;text-align:center}
+ .meter{height:18px;border-radius:99px;background:#f3bcc8;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--blue)}
+ .bar{display:grid;gap:4px}.bar div{height:26px;border-radius:9px;background:#f3bcc8;overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
+ .bar p{display:flex;justify-content:space-between;font-weight:800}
+ .tl{position:relative;height:56px;background:#f3bcc8;border-radius:12px;overflow:hidden;flex:none}.tl i{position:absolute;height:24px;border-radius:6px}.tl b{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
+ .stick{position:sticky;bottom:0;flex:none;box-shadow:0 14px 0 12px var(--pink)}.stick:disabled{position:static;box-shadow:none}
+ @media(max-height:700px) and (orientation:portrait){#stage{width:min(100vw,43dvh)}#panel{gap:10px;padding-top:12px}}
+ .hold{min-height:76px;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+ #toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:480px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;z-index:9}
+ </style>
+ <main id="panel"></main>
+</div>
+<div id="toast" role="status" hidden></div>
+<video id="vid" playsinline webkit-playsinline preload="auto" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+<input type="file" id="file" accept="video/*" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,k)=>a+(b-a)*k, TAU=Math.PI*2;
+const INK='#2b0711', COL=['#1d3fe0','#c2410c'];
+const store={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ================= Drawing: every puppet is drawn at its feet (0,0), facing the viewer ================= */
+const cv=$('#cv'); let g=cv.getContext('2d');
+const sh=(fill,fn,lw=6)=>{g.beginPath();fn();if(fill){g.fillStyle=fill;g.fill()}if(lw){g.lineWidth=lw;g.strokeStyle=INK;g.lineJoin=g.lineCap='round';g.stroke()}};
+const rr=(x,y,w,h,r)=>g.roundRect(x,y,w,h,r), el=(x,y,a,b=a,r=0)=>g.ellipse(x,y,a,b,r,0,TAU);
+const at=(x,y,fn,rot=0,sx=1,sy=sx)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(sx,sy);fn();g.restore()};
+// shape with a shadow plane clipped to it, light comes from top left
+const body=(fill,shade,fn,dx=-26,dy=-14)=>{g.save();g.beginPath();fn();g.fillStyle=shade;g.fill();g.clip();g.translate(dx,dy);g.beginPath();fn();g.fillStyle=fill;g.fill();g.restore();sh(null,fn)};
+const sky=(a,b,h=720)=>{const k=g.createLinearGradient(0,0,0,h);k.addColorStop(0,a);k.addColorStop(1,b);g.fillStyle=k;g.fillRect(-200,-200,1120,1120)};
+const shadow=(x,y,w)=>sh('rgba(40,5,20,.28)',()=>el(x,y,w,w*.16),0);
+function eyes(o,x,y,d,r){
+ const m=o.mood,look=Math.sin(o.t*.9+d)*r*.2;
+ for(const s of[-1,1])at(x+s*d,y,()=>{
+  const open=o.blink?.08:m=='shock'?1.18:m=='sly'?.55:1;
+  sh('#fff',()=>el(0,0,r,r*open),5);
+  if(!o.blink)sh(INK,()=>el(look+s*-r*.12,r*.08,m=='shock'?r*.3:r*.46,(m=='shock'?r*.3:r*.5)*Math.min(1,open+.2)),0);
+  if(!o.blink)sh('#fff',()=>el(look-r*.15,-r*.12*open,r*.13),0);
+  const b={angry:.45,sad:-.42,sly:.18,shock:-.12}[m]||0,up=m=='shock'?r*1.75:m=='angry'?r*1.08:r*1.42;
+  g.save();g.translate(0,-up);g.rotate(-s*b);g.beginPath();g.moveTo(-r*.8,0);g.lineTo(r*.8,0);g.lineWidth=r*.36;g.strokeStyle=INK;g.lineCap='round';g.stroke();g.restore();
+ });
+}
+function mouth(o,x,y,w){
+ const k=clamp(o.m);
+ if(k<.07){const c={happy:.5,sad:-.45,angry:-.3,sly:.3}[o.mood]??.12;
+  g.beginPath();g.moveTo(x-w*.6,y);g.quadraticCurveTo(x,y+w*c,x+w*.6,y);g.lineWidth=7;g.strokeStyle=INK;g.lineCap='round';g.stroke();return}
+ const a=w*(.78-.22*k),b=w*(.16+.62*k),f=()=>el(x,y+b*.4,a,b);
+ g.save();g.beginPath();f();g.fillStyle='#6b0a1d';g.fill();g.clip();
+ sh('#ff6f86',()=>el(x,y+b*1.35,a*.75,b*.6),0);sh('#fff',()=>g.rect(x-a,y-b*.75,a*2,b*.42),0);g.restore();sh(null,f);
+}
+const arm=(x1,y1,x2,y2,col,w=22)=>{for(const[c,l]of[[INK,w+10],[col,w]]){g.beginPath();g.moveTo(x1,y1);g.quadraticCurveTo((x1+x2)/2+(y2-y1)*.18,(y1+y2)/2+20,x2,y2);g.lineWidth=l;g.strokeStyle=c;g.lineCap='round';g.stroke()}};
+
+const PUP={
+ toaster(o){shadow(0,0,150);const f=()=>{g.moveTo(-140,-10);g.lineTo(-140,-150);g.quadraticCurveTo(-138,-222,-70,-222);g.lineTo(70,-222);g.quadraticCurveTo(138,-222,140,-150);g.lineTo(140,-10);g.closePath()};
+  body('#e9eef5','#a9b6cb',f);sh('#3b4256',()=>rr(-84,-234,168,20,9));sh('#ff8a3d',()=>rr(-66,-229,132,8,4),0);
+  sh('#30384c',()=>rr(-152,-26,304,28,12));sh('#fff',()=>rr(-122,-196,16,70,8),0);
+  const lv=-150+(o.pop||0)*70;sh('#30384c',()=>rr(136,-168,14,110,6));sh('#e0303b',()=>rr(130,lv,44,24,10));
+  eyes(o,0,-150,46,27);mouth(o,0,-86,52);},
+ toast(o){shadow(0,0,84);arm(-78,-90,-116,-50-o.m*60,'#f0b765',14);arm(78,-90,118,-56-o.m*50,'#f0b765',14);
+  sh('#f0b765',()=>rr(-46,-30,20,32,8));sh('#f0b765',()=>rr(26,-30,20,32,8));
+  const f=()=>{g.moveTo(-76,-24);g.lineTo(-76,-150);g.bezierCurveTo(-124,-168,-104,-238,-50,-236);g.lineTo(50,-236);g.bezierCurveTo(104,-238,124,-168,76,-150);g.lineTo(76,-24);g.closePath()};
+  body('#c97a2b','#8f4d14',f);at(0,-8,()=>sh('#ffe6ae',f,0),0,.82,.9);eyes(o,0,-160,34,23);mouth(o,0,-98,38);},
+ frog(o){sh('#4a1f16',()=>rr(-170,-150,340,152,10));body('#8a4a2c','#5f2c18',()=>rr(-190,-176,380,40,10),-10,-8);
+  const f=()=>{g.moveTo(-110,-172);g.bezierCurveTo(-140,-330,-60,-372,0,-372);g.bezierCurveTo(60,-372,140,-330,110,-172);g.closePath()};
+  body('#241832','#150c20',()=>{g.moveTo(-132,-172);g.quadraticCurveTo(-110,-280,0,-280);g.quadraticCurveTo(110,-280,132,-172);g.closePath()});
+  body('#5dbb46','#2f8a3a',()=>el(0,-310,108,78));
+  sh('#5dbb46',()=>el(-52,-374,36));sh('#5dbb46',()=>el(52,-374,36));
+  for(const s of[-1,1])for(let i=0;i<4;i++)sh('#fff',()=>el(s*(112+(i%2)*8),-352+i*32,22,18),5);
+  for(let i=-2;i<3;i++)sh('#fff',()=>el(i*34,-416+Math.abs(i)*8,24,18),5);
+  eyes(o,0,-374,52,25);mouth(o,0,-296,62);sh('#fff',()=>{g.moveTo(-26,-236);g.lineTo(26,-236);g.lineTo(14,-186);g.lineTo(-14,-186);g.closePath()},5);
+  const h=o.talk&&o.mood=='angry'?Math.abs(Math.sin(o.t*9)):0;at(128,-190,()=>{sh('#c98b4e',()=>rr(-6,-70,12,72,5),5);sh('#a35f2c',()=>rr(-36,-98,72,38,8))},.5-h*.9);},
+ duck(o){shadow(0,0,90);for(const s of[-1,1])sh('#ff9d1f',()=>{g.moveTo(s*24,-30);g.lineTo(s*24+34,0);g.lineTo(s*24-34,0);g.closePath()});
+  body('#fffdf4','#d8cfc4',()=>{g.moveTo(-84,-60);g.bezierCurveTo(-110,-180,-40,-200,0,-200);g.bezierCurveTo(60,-200,130,-150,122,-110);g.lineTo(152,-124);g.bezierCurveTo(140,-20,60,-16,0,-16);g.bezierCurveTo(-50,-16,-80,-30,-84,-60)});
+  sh('#fffdf4',()=>{g.moveTo(34,-130);g.quadraticCurveTo(116,-134+o.m*-60,96,-70-o.m*50);g.quadraticCurveTo(50,-50,34,-130)},5);
+  body('#fffdf4','#d8cfc4',()=>el(-14,-240,70,68));sh('#1c1c2e',()=>{g.moveTo(-62,-186);g.lineTo(-14,-168);g.lineTo(34,-186);g.lineTo(34,-150);g.lineTo(-14,-168);g.lineTo(-62,-150);g.closePath()},5);
+  eyes(o,-16,-262,28,20);const k=o.m*26;sh('#6b0a1d',()=>el(-18,-212+k*.4,38,10+k),5);sh('#ffb01f',()=>{g.moveTo(-72,-216);g.quadraticCurveTo(-18,-252,36,-216);g.quadraticCurveTo(-18,-198,-72,-216)},5);sh('#f08c12',()=>{g.moveTo(-56,-206+k);g.quadraticCurveTo(-18,-176+k*1.6,20,-206+k);g.quadraticCurveTo(-18,-194+k,-56,-206+k)},5);},
+ alien(o){shadow(0,0,88);for(const s of[-1,1])sh('#26315f',()=>rr(s*30-16,-60,32,60,8));
+  body('#3b55c9','#24357f',()=>rr(-66,-180,132,130,30));sh('#ffd94a',()=>{for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?8:19;g.lineTo(-30+Math.cos(a)*r,-138+Math.sin(a)*r)}g.closePath()},4);
+  arm(-60,-150,-108,-96,'#8be36b',18);arm(60,-150,112,-140-o.m*30,'#8be36b',18);sh('#fff',()=>rr(-150,-130,54,66,4),5);for(let i=0;i<3;i++)sh('#c6cbe0',()=>g.rect(-141,-116+i*15,36,5),0);
+  body('#8be36b','#4fae45',()=>{g.moveTo(0,-168);g.bezierCurveTo(-70,-170,-122,-236,-104,-292);g.bezierCurveTo(-90,-344,90,-344,104,-292);g.bezierCurveTo(122,-236,70,-170,0,-168)});
+  eyes(o,-0,-262,42,30);sh('#8be36b',()=>el(0,-236,1),0);mouth(o,0,-202,32);
+  sh('#26315f',()=>{g.moveTo(-92,-318);g.quadraticCurveTo(0,-346,92,-318);g.quadraticCurveTo(110,-392,0,-392);g.quadraticCurveTo(-110,-392,-92,-318)});sh('#10183a',()=>{g.moveTo(-100,-316);g.quadraticCurveTo(0,-350,100,-316);g.quadraticCurveTo(0,-300,-100,-316)});sh('#ffd94a',()=>el(0,-356,14),4);},
+ astro(o){shadow(0,0,94);body('#c4cbe0','#8d96b5',()=>rr(-104,-214,208,140,26));for(const s of[-1,1])body('#f7f8ff','#bcc4de',()=>rr(s*36-28,-64,56,64,16),-8,-4);
+  arm(-72,-160,-120,-110-o.m*70,'#f7f8ff',34);arm(72,-160,122,-112-o.m*60,'#f7f8ff',34);
+  body('#f7f8ff','#bcc4de',()=>rr(-78,-196,156,146,36));sh('#e8453c',()=>rr(-40,-130,80,42,8),5);sh('#ffd94a',()=>el(-18,-109,8),0);sh('#7fe0ff',()=>el(10,-109,8),0);
+  body('#f7f8ff','#bcc4de',()=>el(0,-262,106,98));sh('#f6b58d',()=>el(0,-258,80,70));sh('#5a2c17',()=>{g.moveTo(-70,-292);g.quadraticCurveTo(-10,-268,72,-290);g.quadraticCurveTo(40,-336,0,-330);g.quadraticCurveTo(-50,-332,-70,-292)},4);
+  eyes(o,0,-264,30,20);mouth(o,0,-222,34);g.globalAlpha=.35;sh('#fff',()=>el(-48,-294,12,28,.7),0);g.globalAlpha=1;},
+ rosa(o){cactus(o,'#3fa66a','#1f7450',1);at(48,-306,()=>{for(let i=0;i<6;i++)sh('#ff4f86',()=>el(Math.cos(i*TAU/6)*20,Math.sin(i*TAU/6)*20,16),5);sh('#ffd94a',()=>el(0,0,12),5)});},
+ esteban(o){cactus(o,'#79a63a','#4a7322',-1);sh('#c98b4e',()=>el(0,-300,130,24));sh('#e0a862',()=>{g.moveTo(-58,-304);g.quadraticCurveTo(-50,-376,0,-372);g.quadraticCurveTo(50,-376,58,-304);g.quadraticCurveTo(0,-290,-58,-304)});sh('#c23a2b',()=>{g.moveTo(-56,-318);g.quadraticCurveTo(0,-302,56,-318);g.lineTo(54,-334);g.quadraticCurveTo(0,-320,-54,-334);g.closePath()},5);
+  for(const s of[-1,1])sh(INK,()=>{g.moveTo(0,-172-o.m*6);g.quadraticCurveTo(s*26,-196,s*56,-164);g.quadraticCurveTo(s*24,-160,0,-172-o.m*6)},3);},
+ agent(o){shadow(0,0,80);for(const s of[-1,1])sh('#2c2350',()=>rr(s*28-18,-90,36,90,6));arm(-62,-196,-116,-150-o.m*60,'#ff7a3d',30);
+  body('#ff7a3d','#c44d1c',()=>{g.moveTo(-74,-70);g.lineTo(-70,-190);g.quadraticCurveTo(0,-232,70,-190);g.lineTo(74,-70);g.closePath()});
+  arm(62,-190,58,-128,'#ff7a3d',30);sh('#7a4a22',()=>rr(6,-158,76,92,6),5);sh('#fff',()=>rr(14,-146,60,74,3),0);for(let i=0;i<4;i++)sh('#b9aecb',()=>g.rect(21,-136+i*15,44,5),0);
+  sh('#7b3a17',()=>el(0,-296,86,82));body('#c98258','#97552f',()=>el(0,-272,66,70));sh('#7b3a17',()=>{g.moveTo(-68,-286);g.quadraticCurveTo(-20,-300,20,-332);g.quadraticCurveTo(50,-300,68,-286);g.quadraticCurveTo(60,-364,0,-358);g.quadraticCurveTo(-66,-360,-68,-286)},4);
+  eyes(o,0,-276,26,18);mouth(o,0,-234,32);},
+ ghost(o){g.globalAlpha=.94;at(0,-26+Math.sin(o.t*2)*10,()=>{const w=k=>Math.sin(o.t*3+k)*8;const f=()=>{g.moveTo(-98,0);g.bezierCurveTo(-118,-300,-60,-330,0,-330);g.bezierCurveTo(60,-330,118,-300,98,0);for(let i=0;i<4;i++){const x=98-i*49;g.quadraticCurveTo(x-12,-46+w(i),x-24.5,-34);g.quadraticCurveTo(x-36,-24,x-49,0+w(i)*.5)}g.closePath()};
+  arm(-90,-170,-142,-200-o.m*50,'#eef6ff',30);arm(90,-170,142,-196-o.m*60,'#eef6ff',30);body('#eef6ff','#a9c1ea',f);eyes(o,0,-238,38,28);mouth(o,0,-166,46);
+  sh('#ffb3c6',()=>el(-68,-190,14,8),0);sh('#ffb3c6',()=>el(68,-190,14,8),0)});g.globalAlpha=1;},
+ fish(o){at(0,Math.sin(o.t*2.4)*8,()=>{const f=()=>{g.moveTo(-84,-150);g.bezierCurveTo(-70,-240,60,-240,84,-150);g.bezierCurveTo(60,-60,-70,-60,-84,-150)};
+  sh('#e8622a',()=>{g.moveTo(-76,-150);g.quadraticCurveTo(-150,-214+Math.sin(o.t*8)*12,-138,-150);g.quadraticCurveTo(-150,-86-Math.sin(o.t*8)*12,-76,-150)});
+  body('#ff9a3d','#d9601d',f);g.save();g.beginPath();f();g.clip();sh('#fff',()=>rr(-52,-240,22,200,6),4);sh('#fff',()=>{g.moveTo(-24,-112);g.lineTo(84,-124);g.lineTo(84,-40);g.lineTo(-24,-40);g.closePath()},5);g.restore();sh(null,f);
+  sh('#fff',()=>rr(-20,-262,72,32,8),5);sh('#e0303b',()=>g.rect(11,-258,10,24),0);sh('#e0303b',()=>g.rect(4,-251,24,10),0);
+  eyes(o,24,-176,24,19);mouth(o,30,-140,26);arm(64,-112,112,-140-o.m*24,'#ff9a3d',14);sh('#dfe7f2',()=>{g.moveTo(108,-150-o.m*24);g.lineTo(116,-208-o.m*24);g.lineTo(134,-212-o.m*24);g.lineTo(126,-150-o.m*24);g.closePath()},5)});},
+ shark(o){const k=o.m,f=()=>{g.moveTo(-150,-10);g.bezierCurveTo(-168,-200,-90,-330,0,-350);g.bezierCurveTo(96,-330,176,-200,160,-10);g.closePath()};
+  sh('#4d6f95',()=>{g.moveTo(110,-250);g.quadraticCurveTo(190,-330,206,-380);g.quadraticCurveTo(220,-270,160,-170);g.closePath()});body('#6f97c2','#446a95',f);
+  sh('#f2f7fc',()=>{g.moveTo(-124,-10);g.bezierCurveTo(-130,-150,-70,-196,0,-196);g.bezierCurveTo(74,-196,134,-150,130,-10);g.closePath()},0);
+  const h=34+k*58,m=()=>el(2,-128,98,h);g.save();g.beginPath();m();g.fillStyle='#6b0a1d';g.fill();g.clip();sh('#ff6f86',()=>el(2,-128+h,70,h*.55),0);
+  for(let i=-5;i<6;i++){sh('#fff',()=>{g.moveTo(i*20-9,-132-h);g.lineTo(i*20+13,-132-h);g.lineTo(i*20+2,-104-h+Math.max(0,24-Math.abs(i)*2)+Math.abs(i)*3);g.closePath()},3);sh('#fff',()=>{g.moveTo(i*20-9,-124+h);g.lineTo(i*20+13,-124+h);g.lineTo(i*20+2,-150+h-Math.abs(i)*2);g.closePath()},3)}g.restore();sh(null,m);
+  eyes(o,2,-262,56,26);for(let i=0;i<3;i++){g.beginPath();g.arc(118+i*9,-88,30,-.7,.7);g.lineWidth=5;g.strokeStyle='#2d4a6d';g.stroke()}},
+};
+function cactus(o,c,d,s){sh('#a8542b',()=>{g.moveTo(-74,-66);g.lineTo(74,-66);g.lineTo(56,0);g.lineTo(-56,0);g.closePath()});sh('#cb6b38',()=>rr(-86,-88,172,30,8));
+ const sway=Math.sin(o.t*2)*3*(o.talk?2:1);at(0,-80,()=>{
+ for(const k of[-1,1]){const y=k*s>0?-120:-86;for(const[cc,l]of[[INK,54],[c,42]]){g.beginPath();g.moveTo(k*50,y);g.lineTo(k*104,y);g.lineTo(k*104,y-58-o.m*24);g.lineWidth=l;g.lineJoin=g.lineCap='round';g.strokeStyle=cc;g.stroke()}}
+ body(c,d,()=>rr(-68,-232,136,236,66),-22,-6);
+ g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=4;for(const[x,y]of[[-50,-40],[-30,-20],[44,-52],[24,-24],[-104,-150],[104,-120],[-46,-196],[50,-190]]){g.beginPath();g.moveTo(x-6,y-6);g.lineTo(x,y);g.lineTo(x+6,y-7);g.stroke()}
+ eyes(o,0,-154,30,22);mouth(o,0,-96,34)},sway*.012);}
+
+/* Backdrops */
+const hill=(col,y,a,p,lw=0)=>sh(col,()=>{g.moveTo(-200,920);g.lineTo(-200,y);for(let x=-200;x<=920;x+=40)g.lineTo(x,y+Math.sin(x*.008+p)*a);g.lineTo(920,920);g.closePath()},lw);
+const BG={
+ kitchen(t){sky('#ffcf5c','#ffb238');for(let y=0;y<11;y++)for(let x=0;x<17;x++)sh((x+y)%2?'#ffd976':'#ffc64d',()=>g.rect(-200+x*66,-200+y*66,64,64),0);
+  sh('#fff',()=>rr(250,60,220,220,10));const k=g.createLinearGradient(0,60,0,280);k.addColorStop(0,'#7fd0ff');k.addColorStop(1,'#d9f4ff');sh(k,()=>g.rect(266,76,188,188),5);sh('#fff',()=>el(320+Math.sin(t*.3)*12,150,34,18),0);sh('#fff',()=>el(350+Math.sin(t*.3)*12,142,30,20),0);g.save();g.beginPath();g.rect(269,79,182,182);g.clip();sh('#7dc95e',()=>el(400,268,80,40),0);g.restore();sh('#fff',()=>g.rect(355,76,10,188),4);sh('#e0303b',()=>{g.moveTo(236,56);g.lineTo(484,56);g.quadraticCurveTo(480,120,440,126);g.quadraticCurveTo(400,96,360,120);g.quadraticCurveTo(320,96,280,126);g.quadraticCurveTo(240,120,236,56)});
+  sh('#9c4f2a',()=>rr(530,150,200,18,4));for(const[x,c]of[[550,'#2f8f83'],[612,'#e8622a'],[674,'#e9dcc6']]){sh(c,()=>rr(x,92,48,58,8));sh('#7a3a1c',()=>rr(x-3,82,54,14,5),5)}
+  sh('#2f8f83',()=>g.rect(-200,560,1120,360));sh('#f6efe6',()=>g.rect(-200,540,1120,46));sh('#d8cbbb',()=>g.rect(-200,574,1120,12),0);},
+ court(){sky('#7b3f23','#a45a33');for(let i=0;i<9;i++){sh('#8f4c2b',()=>rr(-180+i*124,-60,104,360,8),5);sh('#a9653c',()=>rr(-164+i*124,-40,72,320,6),0)}
+  sh('#1f5a4c',()=>rr(300,36,120,190,60));sh('#ffd54d',()=>g.rect(355,70,10,110),4);sh('#ffd54d',()=>g.rect(318,84,84,8),4);for(const s of[-1,1])sh('#ffd54d',()=>{g.arc(360+s*42,122,24,0,Math.PI);g.closePath()},4);
+  sh('#5d2b17',()=>g.rect(-200,420,1120,26));sh('#33897f',()=>g.rect(-200,560,1120,360),0);sh('#46a899',()=>el(520,640,300,60),0);for(const[x,y]of[[80,650],[330,690],[640,680]])sh('#6cc04a',()=>{g.moveTo(x,y);g.ellipse(x,y,56,17,0,.3,6)},4);
+  sh('#6e3820',()=>{g.moveTo(410,540);g.lineTo(700,540);g.lineTo(720,600);g.lineTo(390,600);g.closePath()});},
+ moon(t){sky('#1a1147','#5a2a86');for(let i=0;i<60;i++)sh('#fff',()=>el((i*137)%1100-190,(i*89)%470-110,1.5+(i%3)+(Math.sin(t*2+i)>.8?1.5:0)),0);
+  const k=g.createRadialGradient(560,90,10,590,120,110);k.addColorStop(0,'#69c7ff');k.addColorStop(1,'#1e5fc4');sh(k,()=>el(580,120,84));g.save();g.beginPath();el(580,120,81);g.clip();sh('#5fc36a',()=>el(550,90,44,26,.5),0);sh('#5fc36a',()=>el(620,150,38,30,-.4),0);g.restore();
+  hill('#8f87b8',470,24,1);hill('#cfc9e6',560,14,3,6);for(const[x,y,w]of[[80,640,60],[360,680,80],[650,630,50]]){sh('#a59dc8',()=>el(x,y,w,w*.26),5)}
+  at(360,585,()=>{sh('#e8453c',()=>{g.moveTo(-30,-70);g.lineTo(-76,4);g.lineTo(-28,-14);g.closePath()});sh('#e8453c',()=>{g.moveTo(30,-70);g.lineTo(76,4);g.lineTo(28,-14);g.closePath()});body('#fff','#c5c3dd',()=>{g.moveTo(-44,-14);g.bezierCurveTo(-62,-160,-30,-240,0,-270);g.bezierCurveTo(30,-240,62,-160,44,-14);g.closePath()});sh('#e8453c',()=>{g.moveTo(-32,-206);g.quadraticCurveTo(-16,-250,0,-270);g.quadraticCurveTo(16,-250,32,-206);g.closePath()});sh('#7fe0ff',()=>el(0,-150,22));sh('#ffe14d',()=>rr(-20,-106,40,30,3),4)},0,.86);},
+ desert(t){sky('#ff5f6d','#ffc371',560);sh('#fff1b8',()=>el(360,360,96),0);sh('#ffe08a',()=>el(360,360,78),0);hill('#c2476b',430,30,.4);
+  sh('#9c2f5c',()=>{g.moveTo(-200,480);g.lineTo(30,480);g.lineTo(50,330);g.lineTo(170,330);g.lineTo(196,480);g.lineTo(560,480);g.lineTo(580,370);g.lineTo(690,370);g.lineTo(712,480);g.lineTo(920,480);g.lineTo(920,700);g.lineTo(-200,700);g.closePath()},0);
+  hill('#e98a4b',540,10,2,6);for(let i=0;i<14;i++)sh('#d06f36',()=>el((i*173)%1000-140,600+(i*47)%150,26,5),0);at((t*90)%1100-190,560,()=>{g.strokeStyle='#7a3a1c';g.lineWidth=4;for(let i=0;i<6;i++){g.beginPath();g.ellipse(0,0,30,12+i*3,i*.55,0,TAU);g.stroke()}},t*3);},
+ house(t){sky('#3a2a66','#53408c');for(let i=0;i<12;i++)sh('#463579',()=>g.rect(-200+i*96,-200,48,760),0);for(let i=0;i<20;i++)sh('#6a55a6',()=>el(-176+(i%10)*96,(i>9?300:90)+(i%2)*50,9,14),0);
+  sh('#cfe0ff',()=>rr(284,60,150,240,75));sh('#fff7cf',()=>el(376,130,30),0);sh(null,()=>{g.moveTo(359,60);g.lineTo(359,300);g.moveTo(284,190);g.lineTo(434,190)});for(const s of[-1,1])sh('#a3243b',()=>{g.moveTo(359+s*40,40);g.lineTo(359+s*120,40);g.lineTo(359+s*124,320);g.quadraticCurveTo(359+s*70,230,359+s*40,40)});
+  sh('#6b3420',()=>rr(600,170,190,400,8));sh('#8a4a2c',()=>rr(616,190,76,360,4),5);sh('#ffd54d',()=>el(682,370,7),4);
+  sh('#c99a3b',()=>rr(56,90,130,150,6));sh('#2f4d48',()=>rr(72,106,98,118,3),4);sh('#e8d7c2',()=>el(121,156,24,28),0);sh('#1b1b26',()=>g.rect(96,186,50,38),0);
+  sh('#3d2217',()=>g.rect(-200,540,1120,20));sh('#7a4a34',()=>g.rect(-200,558,1120,400));for(let i=0;i<8;i++)sh(null,()=>{g.moveTo(360+(i-3.5)*110,560);g.lineTo(360+(i-3.5)*230,760)},3);sh('#a3243b',()=>el(360,650,290,54));sh('#d8576b',()=>el(360,650,246,40),4);},
+ sea(t){sky('#1fb1c9','#0b4f8f');for(let i=0;i<5;i++){g.globalAlpha=.12;sh('#fff',()=>{g.moveTo(-60+i*190,-200);g.lineTo(30+i*190,-200);g.lineTo(-60+i*170+Math.sin(t*.5+i)*20,800);g.lineTo(-200+i*170,800);g.closePath()},0)}g.globalAlpha=1;
+  hill('#0f6fa0',500,30,2);hill('#f0d08a',610,12,1,6);for(const[x,h,c]of[[40,190,'#ff6f86'],[330,120,'#ffb347'],[690,230,'#ff6f86']])for(let k=-1;k<2;k++){g.beginPath();g.moveTo(x,640);g.quadraticCurveTo(x+k*14,640-h*.5,x+k*34+Math.sin(t+k)*6,640-h+Math.abs(k)*34);g.lineWidth=26;g.strokeStyle=INK;g.lineCap='round';g.stroke();g.lineWidth=16;g.strokeStyle=c;g.stroke()}
+  sh('#fff',()=>rr(250,50,210,96,10));sh('#0b4f8f',()=>{g.moveTo(292,72);g.bezierCurveTo(262,66,266,104,280,126);g.bezierCurveTo(286,126,288,106,294,106);g.bezierCurveTo(300,106,302,126,308,126);g.bezierCurveTo(322,104,326,66,292,72)},0);for(let i=0;i<3;i++)sh('#b8d8ea',()=>rr(338,74+i*20,100-i*22,9,4),0);
+  for(let i=0;i<14;i++){g.globalAlpha=.6;sh('#d8fbff',()=>el((i*97)%720+Math.sin(t*2+i)*10,760-((t*60+i*130)%900),5+i%4*3),3)}g.globalAlpha=1;},
+};
+
+/* ================= Scenes (all original) ================= */
+const raw=[
+ {id:'toast',title:'Breakfast crisis',bg:'kitchen',music:'jazz',bpm:116,roles:[{n:'Toaster',p:'toaster',x:200,y:556,f:88},{n:'Slice',p:'toast',x:520,y:558,f:190}],
+  L:[[0,'sly',"Get in."],[1,'shock',"No! I've seen what happens in there."],[0,'happy',"It's a spa. A very warm spa."],[1,'sad',"My brother went in white. He came out crunchy!"],[0,'angry',"He came out golden. People clapped!"],[1,'sly',"Will there be butter?"],[0,'happy',"There is always butter."]]},
+ {id:'court',title:'Quack in court',bg:'court',music:'pomp',bpm:96,roles:[{n:'Judge Frog',p:'frog',x:205,y:640,f:120},{n:'Duck',p:'duck',x:545,y:592,f:240}],
+  L:[[0,'angry',"Order! You stole forty-one loaves of bread."],[1,'sad',"Your honour, they were thrown at me."],[0,'shock',"All forty-one?"],[1,'happy',"It was a very generous Sunday."],[0,'angry',"Then explain the wheelbarrow!"],[1,'shock',"I want my lawyer."],[0,'angry',"Your lawyer is also a duck!"],[1,'sly',"And he is very full."]]},
+ {id:'moon',title:'No parking on the moon',bg:'moon',music:'space',bpm:104,roles:[{n:'Officer Zib',p:'alien',x:170,y:640,f:96},{n:'Astronaut',p:'astro',x:556,y:640,f:220}],
+  L:[[0,'sly',"Is this your rocket, sir?"],[1,'shock',"I was gone for five minutes!"],[0,'neutral',"Moon minutes or Earth minutes?"],[1,'shock',"There's a difference?"],[0,'happy',"That will be nine years of parking fees."],[1,'sad',"Do you take moon rocks?"],[0,'angry',"Sir. Look around."]]},
+ {id:'cactus',title:'Prickly goodbye',bg:'desert',music:'drama',bpm:88,boom:true,roles:[{n:'Rosa',p:'rosa',x:190,y:640,f:230},{n:'Esteban',p:'esteban',x:536,y:640,f:110}],
+  L:[[0,'sad',"Esteban. I know about the fern."],[1,'shock',"The fern means nothing to me, Rosa!"],[0,'angry',"She has leaves, Esteban. Leaves!"],[1,'sad',"I was thirsty! It was one weekend!"],[0,'sad',"Then hug me, and swear it is over."],[1,'shock',"You know I cannot hug you!"],[0,'sad',"No one can, Esteban. No one can."]]},
+ {id:'ghost',title:'Open house',bg:'house',music:'spook',bpm:92,roles:[{n:'Estate agent',p:'agent',x:190,y:646,f:200},{n:'Ghost',p:'ghost',x:540,y:640,f:130}],
+  L:[[0,'happy',"And this is the bedroom. Very quiet."],[1,'angry',"Get out!"],[0,'sly',"Ignore that. Old pipes."],[1,'sad',"I am not pipes. I died in here."],[0,'happy',"So much character! And a walk-in wardrobe."],[1,'angry',"That is my wardrobe!"],[0,'happy',"He comes with the house. No extra charge."]]},
+ {id:'shark',title:'Open wide',bg:'sea',music:'surf',bpm:124,roles:[{n:'Dentist',p:'fish',x:180,y:600,f:260},{n:'Shark',p:'shark',x:530,y:690,f:84}],
+  L:[[0,'happy',"Open wide, please."],[1,'sad',"Is this going to hurt?"],[0,'neutral',"You have three hundred teeth. So, yes."],[1,'shock',"But I've been flossing!"],[0,'angry',"That is not floss. That is a surfboard."],[1,'sly',"It tastes minty."],[0,'shock',"Rinse, and do not swallow me."],[1,'sly',"No promises."]]},
+];
+const CLIPS=raw.map(c=>{let t=1.4;c.lines=c.L.map(([r,mood,tx])=>{const d=clamp(tx.length/14+.55,1.2,3.5),l={r,mood,tx,s:t,e:t+d};t+=d+.45;return l});c.dur=t+1.2;return c});
+let OWN=null;                                   // the player's own video, this phone only
+let YTC=null;                                   // a YouTube clip: only the link and the line marks are shared
+const clipOf=k=>k==='own'&&OWN?OWN:k==='yt'&&YTC?YTC:CLIPS[k]||CLIPS[0];
+
+/* ================= Stage ================= */
+const S={clip:CLIPS[0],t:0,lv:[0,0],sub:'',curtain:0,want:0,card:'',conf:0,idle:true};
+const lineAt=(c,t)=>c.lines.findIndex(l=>t>=l.s&&t<l.e+.12);
+function drawScene(c,t,lv,small){
+ const li=lineAt(c,t),L=c.lines[li];
+ if(c.own){g.fillStyle='#12040a';g.fillRect(0,0,720,720);const v=c.v,w=v.videoWidth||16,h=v.videoHeight||9,k=Math.min(720/w,720/h);if(!c.yt)try{g.drawImage(v,360-w*k/2,360-h*k/2,w*k,h*k)}catch{}
+  if(L){g.font='800 26px Figtree,sans-serif';const n=c.roles[L.r].n,wd=g.measureText(n).width;sh(COL[L.r],()=>rr(20,20,wd+62,48,24),0);sh('#fff',()=>el(46,44,7+lv[L.r]*9),0);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.fillText(n,66,46)}return}
+ g.save();
+ if(!small){ // simple film language: wide shots, then close-ups that push in slowly
+  let z=1,x=360,y=360;if(L&&li>0&&li<c.lines.length-1&&li%3){const r=c.roles[L.r];z=1.42+(t-L.s)*.035;x=clamp(r.x,360/z,720-360/z);y=clamp(r.y-210,360/z,720-360/z)}else z=1+.02*Math.sin(t*.4)+.02;
+  if(L?.mood=='angry'&&lv[L.r]>.55){x+=Math.sin(t*70)*3;y+=Math.cos(t*61)*3}
+  g.translate(360,360);g.scale(z,z);g.translate(-x,-y)}
+ BG[c.bg](t);
+ c.roles.forEach((r,i)=>{const talk=L&&L.r==i,near=c.lines.filter(l=>l.r==i&&l.s<=t+.2).pop(),m=lv[i];
+  const last=c.lines[c.lines.length-1].e;let x=r.x,y=r.y,rot=talk?Math.sin(t*7)*.018*(1+m*2):0;const o={t:t+i*1.7,m,talk,mood:near?.mood||'neutral',blink:((t+i*1.3)%3.1)<.12};
+  if(c.id=='toast'){const k=clamp((t-last-.1)/.8);if(i==1){if(k>0){x=lerp(520,200,k);y=lerp(558,480,k)-Math.sin(k*Math.PI)*190}}else o.pop=k>=1?1:0}
+  const sq=1+m*.045;at(x,y,()=>PUP[r.p](o),rot,1/Math.sqrt(sq),sq);
+  if(c.id=='toast'&&i==1&&t>last+.7)at(200,556,()=>PUP.toaster({...o,pop:1,mood:'happy',m:0,t}));
+ });
+ g.restore();
+ if(c.boom){const e=c.lines[2].e+.05,f=c.lines[5].e+.05;for(const q of[e,f])if(t>q&&t<q+.35&&(t*20|0)%2){g.globalAlpha=.55;g.fillStyle='#fff';g.fillRect(0,0,720,720);g.globalAlpha=1}}
+}
+function wrap(txt,max){const o=[];let l='';for(const w of txt.split(' ')){if(l&&g.measureText(l+' '+w).width>max){o.push(l);l=w}else l=l?l+' '+w:w}if(l)o.push(l);return o}
+function label(txt,y,size,col='#fff'){g.font=`${size}px "Bowlby One",Impact,sans-serif`;g.textAlign='center';g.textBaseline='middle';const ls=wrap(txt,640);ls.forEach((l,i)=>{const yy=y-(ls.length-1-i)*size*1.15;g.lineWidth=size*.32;g.lineJoin='round';g.strokeStyle=INK;g.strokeText(l,360,yy);g.fillStyle=col;g.fillText(l,360,yy)})}
+function curtain(k){if(k<=.004)return;const w=372*k;for(const s of[0,1]){g.save();if(s){g.translate(720,0);g.scale(-1,1)}for(let i=0;i<6;i++){const a=w/6;const gr=g.createLinearGradient(i*a,0,(i+1)*a,0);gr.addColorStop(0,'#8e0f22');gr.addColorStop(.45,'#e23540');gr.addColorStop(1,'#a3162a');g.fillStyle=gr;g.fillRect(i*a,0,a+1,720)}g.restore()}
+ g.save();g.globalAlpha=clamp(k*8);for(let i=0;i<6;i++){sh('#b81a2c',()=>{g.moveTo(i*120,-10);g.lineTo(i*120+120,-10);g.lineTo(i*120+120,50);g.quadraticCurveTo(i*120+60,110,i*120,50);g.closePath()},4);g.strokeStyle='#ffd0da';g.lineWidth=7;g.beginPath();g.moveTo(i*120+4,56);g.quadraticCurveTo(i*120+60,112,i*120+116,56);g.stroke()}g.restore()}
+const CONF=Array.from({length:70},(_,i)=>({x:(i*97)%720,v:140+(i*53)%170,p:(i*31)%800,c:['#ffd94a','#7fe0ff','#fff','#ff8fab','#1d3fe0'][i%5]}));
+let last=performance.now();
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(run)tick();
+ else if(S.idle&&!S.clip.own){S.t+=dt;if(S.t>S.clip.dur+1)S.t=0;const i=lineAt(S.clip,S.t);S.lv=[0,0];if(i>=0)S.lv[S.clip.lines[i].r]=fakeMouth(S.t)}
+ S.curtain+=clamp(S.want-S.curtain,-dt*1.3,dt*1.3);
+ g.setTransform(960/720,0,0,960/720,0,0);drawScene(S.clip,Math.max(0,S.t),S.lv);
+ if(S.sub)label(S.sub,672,32);
+ $('#ytbox').style.visibility=S.clip.yt&&YTP.p&&YTP.id==S.clip.vid&&S.curtain<.02&&!S.want?'visible':'hidden';$('#ytbox').style.pointerEvents=run?'none':'auto';
+ curtain(S.curtain);if(S.card&&(S.want||!S.clip.yt))label(S.card,S.want?390:S.clip.yt?70:130,S.want?50:42);
+ if(S.conf>0){S.conf-=dt;for(const c of CONF){g.fillStyle=c.c;at(c.x+Math.sin(now/400+c.p)*20,(c.p+now/1000*c.v)%800-40,()=>g.fillRect(-7,-5,14,10),now/300+c.p)}}
+ meterTick&&meterTick();
+ requestAnimationFrame(frame);
+}
+const fakeMouth=t=>clamp(Math.abs(Math.sin(t*13))*(.55+.45*Math.sin(t*4.1+1)));
+
+/* ================= Audio ================= */
+const SR=16000;let AC,master,vBus,mBus,tape,vGain;
+function ac(){
+ if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});master=AC.createDynamicsCompressor();vBus=AC.createGain();mBus=AC.createGain();vBus.connect(master);mBus.connect(master);master.connect(AC.destination);tape=AC.createMediaStreamDestination();master.connect(tape);
+  const s=AC.createMediaElementSource($('#vid'));vGain=AC.createGain();s.connect(vGain);vGain.connect(master)}
+ if(AC.state!='running')AC.resume().catch(()=>{});return AC}
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
+const toBuf=a=>{const b=ac().createBuffer(1,Math.max(1,a.length),SR);b.getChannelData(0).set(a);return b};
+const envelope=a=>{const n=Math.floor(SR/30),o=[];let mx=0;for(let i=0;i<a.length;i+=n){let s=0,k=Math.min(n,a.length-i);for(let j=0;j<k;j++)s+=a[i+j]**2;const v=Math.sqrt(s/k);o.push(v);mx=Math.max(mx,v)}return{v:o.map(x=>mx>.004?x/mx:0),mx}};
+
+// gibberish voice: used for the "original actors" and for typed lines
+const VOW={a:[730,1090],e:[530,1840],i:[290,2250],o:[570,860],u:[320,900],y:[300,2100]};
+function babble(txt,dur,pitch){
+ const syl=(txt.toLowerCase().match(/[aeiouy]+|[^\x00-\x7f]|[,.!?]/g)||[]).map(x=>/[,.!?]/.test(x)?'':VOW[x[0]]?x[0]:'aeiou'[x.charCodeAt(0)%5]);
+ while(syl.length&&!syl[syl.length-1])syl.pop();if(!syl.length)for(let i=0;i<Math.max(2,dur*4.5);i++)syl.push('aeiou'[(i*7+3)%5]);
+ const n=Math.floor(dur*SR),out=new Float32Array(n),len=Math.min(n/syl.length,SR*.3);let ph=0,seed=syl.length*97,s=[0,0,0,0];const rnd=()=>(seed=(seed*16807+7)%2147483647)/2147483647;
+ const end=txt.trim().slice(-1);
+ syl.forEach((v,k)=>{if(!v)return;const f=VOW[v],p=k/syl.length,f0=pitch*(1.1-.2*p+(rnd()-.5)*.22+(end=='?'?p*p*.45:end=='!'?.12:0)),at0=Math.floor(k*len),L=Math.floor(len*.92);
+  const c=f.map((q,i)=>{const w=TAU*q*(pitch>220?1.15:1)/SR,r=Math.exp(-Math.PI*(i?120:80)/SR);return[2*r*Math.cos(w),-r*r,1-r]});
+  for(let i=0;i<L&&at0+i<n;i++){ph+=f0*(1+.02*Math.sin(i*.004))/SR;ph%=1;let x=(ph<.4?Math.sin(ph/.4*Math.PI):0)-.25;if(i<350)x+=(rnd()-.5)*1.6;
+   const y1=c[0][2]*x*6+c[0][0]*s[0]+c[0][1]*s[1];s[1]=s[0];s[0]=y1;const y2=c[1][2]*x*6+c[1][0]*s[2]+c[1][1]*s[3];s[3]=s[2];s[2]=y2;
+   out[at0+i]=(y1+y2*.7)*Math.min(1,i/200,(L-i)/500)}});
+ let m=0;for(const x of out)m=Math.max(m,Math.abs(x));if(m)for(let i=0;i<n;i++)out[i]*=.55/m;return out}
+const guides=new Map();
+function guide(c,i){const k=(c.id||'own')+i;if(!guides.has(k)){const l=c.lines[i],a=babble(l.tx||'',l.e-l.s,[120,230][l.r]);guides.set(k,{buf:toBuf(a),env:envelope(a).v})}return guides.get(k)}
+
+// voice effects, computed once on the take
+function shift(a,r){const n=Math.floor(a.length/r),b=new Float32Array(n+2);for(let i=0;i<n;i++){const p=i*r,k=p|0;b[i]=a[k]+((a[k+1]||0)-a[k])*(p-k)}
+ const N=640,H=320,K=160,o=new Float32Array(a.length+N);let prev=0;for(let q=0;q<a.length;q+=H){const c=Math.round(q/r);let best=c;if(q){let bs=-1e9;for(let d=-K;d<=K;d+=4){let s=0;for(let j=0;j<H;j+=4)s+=(b[prev+H+j]||0)*(b[c+d+j]||0);if(s>bs){bs=s;best=c+d}}}for(let j=0;j<N;j++)o[q+j]+=(b[best+j]||0)*(.5-.5*Math.cos(TAU*j/N));prev=best}return o.slice(0,a.length)}
+const FX={none:['Natural',a=>a],up:['Squeaky',a=>shift(a,1.55)],down:['Giant',a=>shift(a,.66)],
+ robot:['Robot',a=>a.map((x,i)=>Math.tanh((x*Math.sin(TAU*55*i/SR)+(a[i-130]||0)*.45*Math.sin(TAU*55*i/SR))*2.4)*.7)],
+ radio:['Old radio',a=>{let l=0,h=0;return a.map(x=>{l+=(x-l)*.55;h+=(l-h)*.2;return Math.tanh((l-h)*6)*.55})}],
+ cave:['Cave',a=>{const o=new Float32Array(a.length+SR*.9);o.set(a);for(let i=0;i<o.length;i++)o[i]+=(o[i-3300]||0)*.42+(o[i-5100]||0)*.18;return o}]};
+function normal(a){let m=0;for(const x of a)m=Math.max(m,Math.abs(x));const k=m>.003?Math.min(10,.85/m):1;return a.map(x=>x*k)}
+
+// small songs, rendered once per scene
+const songs=new Map();
+function song(c){
+ if(c.own)return Promise.resolve(null);if(songs.has(c.id))return songs.get(c.id);
+ const p=(async()=>{const X=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,Math.ceil((c.dur+.5)*32000),32000),b=60/c.bpm,hz=n=>440*2**((n-69)/12);
+ const note=(t,n,d,type,v,f=2600)=>{if(t>c.dur)return;const o=X.createOscillator(),a=X.createGain(),l=X.createBiquadFilter();o.type=type;o.frequency.value=hz(n);l.type='lowpass';l.frequency.value=f;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.012);a.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(l);l.connect(a);a.connect(X.destination);o.start(t);o.stop(t+d+.02)};
+ const nb=X.createBuffer(1,16000,32000),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const hit=(t,d,v,f,type='highpass')=>{if(t>c.dur)return;const s=X.createBufferSource(),a=X.createGain(),l=X.createBiquadFilter();s.buffer=nb;l.type=type;l.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0008,t+d);s.connect(l);l.connect(a);a.connect(X.destination);s.start(t);s.stop(t+d)};
+ const ST={jazz:{ch:[[48,52,55,59],[45,48,52,55],[50,53,57,60],[43,47,50,53]],w:'triangle',walk:1,sw:.17},pomp:{ch:[[48,52,55],[43,47,50],[45,48,52],[41,45,48]],w:'sawtooth',f:900,march:1},space:{ch:[[45,52,57,60],[41,48,53,57],[43,50,55,59],[40,47,52,56]],w:'sine',arp:1},drama:{ch:[[45,48,52],[41,45,48],[38,41,45],[40,44,47]],w:'triangle',arp:1,f:1800},spook:{ch:[[45,48,51],[44,47,50],[45,48,51],[40,44,47]],w:'sine',walk:1},surf:{ch:[[52,55,59],[48,52,55],[50,54,57],[47,51,54]],w:'sawtooth',f:1500,arp:1,drum:1}}[c.music];
+ for(let bar=0,t=0;t<c.dur;bar++,t+=b*4){const ch=ST.ch[bar%4];
+  for(let q=0;q<4;q++){const T=t+q*b;note(T,ST.walk?ch[q%ch.length]-12:ch[q%2*2%ch.length]-12,b*.8,'triangle',.26,700);
+   if(ST.arp)for(let k=0;k<2;k++)note(T+k*b/2,ch[(q*2+k)%ch.length]+12+(k&&q==3?12:0),b*.7,ST.w,ST.w=='sine'?.11:.07,ST.f);
+   else if(q%2)ch.forEach(n=>note(T+0,n+12,b*.35,ST.w,.05,ST.f));
+   if(ST.walk||ST.drum){hit(T,.05,.05,6500);hit(T+b*(ST.sw?.66:.5),.04,.03,7000)}
+   if((ST.drum||ST.march)&&q%2)hit(T,.12,.11,1600);if((ST.drum||ST.march)&&!(q%2))note(T,31,.16,'sine',.4)}
+  if(bar%2==0)[0,2,1,3].forEach((k,q)=>note(t+q*b*1.5,ch[k%ch.length]+24,b*.9,ST.w=='sawtooth'?'square':'sine',.045,2000))}
+ const e=c.lines[c.lines.length-1].e;
+ if(c.id=='toast')[88,95].forEach((n,i)=>note(e+.95+i*.02,n,1,'sine',.3,9000));else if(c.boom)for(const i of[2,5]){hit(c.lines[i].e+.05,1.1,.8,190,'lowpass');note(c.lines[i].e+.05,33,1,'sawtooth',.22,300)}
+ else if(c.id=='court')for(let i=0;i<2;i++)hit(.6+i*.25,.07,.7,900,'bandpass');else[60,67,72].forEach((n,i)=>note(e+.2+i*.13,n,.5,'triangle',.2));
+ return X.startRendering()})();
+ songs.set(c.id,p);return p}
+
+/* Player: one clock drives picture, music and voices */
+let run=null,playSeq=0;
+async function play(o){
+ stopPlay();const id=++playSeq,a=ac(),c=o.clip,buf=await song(c);if(id!=playSeq)return;
+ const from=o.from??0;run={from,to:c.dur,music:.9,...o,c0:a.currentTime+.1-from,on:{},src:[],v:c.own?c.v:null,vOn:false};
+ mBus.gain.value=run.music;S.clip=c;S.idle=false;
+ if(buf){const s=a.createBufferSource();s.buffer=buf;s.connect(mBus);s.start(Math.max(a.currentTime,run.c0+Math.max(0,from)),Math.max(0,from));run.src.push(s)}
+ if(run.v){run.v.pause();run.v.currentTime=Math.max(0,from)}
+}
+function stopPlay(){playSeq++;if(!run)return;for(const s of run.src)try{s.stop()}catch{}if(run.v)run.v.pause();run=null;S.lv=[0,0];S.sub=''}
+function tick(){
+ const r=run,a=AC,c=r.clip;let t=a.currentTime-r.c0;
+ if(r.v){const st=Math.max(0,r.from);if(!r.vOn&&t>=st){r.vOn=true;r.v.play().catch(()=>toast('Tap play again to start the video.'))}if(r.vOn){t=r.v.currentTime;if(r.v.ended)t=r.to}const vo=(r.duck!==false&&lineAt(c,t)>=0?0:1)*r.music;if(c.yt){if(r.vOn)r.v.vol(master.quiet?0:vo);if(r.v.stuck){toast('The video did not start. Check the connection.');t=r.to}}else vGain.gain.value=vo}
+ S.t=Math.max(0,t);const lv=[0,0];let sub='';
+ c.lines.forEach((l,i)=>{const v=r.voice?.(i);if(!v)return;const d=v.buf.duration;
+  if(t>=l.s&&t<l.s+d&&!r.on[i]){r.on[i]=1;const s=a.createBufferSource();s.buffer=v.buf;s.connect(vBus);s.start(0,Math.max(0,t-l.s));r.src.push(s)}
+  if(t>=l.s&&t<l.s+d)lv[l.r]=Math.max(lv[l.r],clamp((v.env[Math.floor((t-l.s)*30)]||0)*1.25-.08));
+  if(r.subs&&t>=l.s-.05&&t<l.e+.35)sub=v.txt||(r.script?l.tx:'')});
+ S.lv=S.lv.map((x,i)=>x+(lv[i]-x)*.6);S.sub=c.yt?'':sub;if(c.yt){const e=$('#ysub');if(e&&e.textContent!=sub)e.textContent=sub}
+ r.onT?.(t);if(run===r&&t>=r.to){const d=r.done;stopPlay();d?.()}
+}
+
+/* YouTube: the official embedded player, wrapped to look like a <video> to the code above.
+   Nothing is downloaded. Times inside a clip count from its chosen start (off). */
+const YTP={p:null,id:'',st:-1,primed:false,on:null,fail:null};
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
+const ytLoad=()=>YTP.api??=new Promise((ok,no)=>{const bad=m=>{YTP.api=null;no(m)},tm=setTimeout(()=>bad('YouTube did not answer. Check the connection.'),15000);window.onYouTubeIframeAPIReady=()=>{clearTimeout(tm);ok()};const e=document.createElement('script');e.src=window.YT_SRC||'https://www.youtube.com/iframe_api';e.onerror=()=>{clearTimeout(tm);bad('YouTube could not load.')};document.head.append(e)});
+const ytErr=n=>({2:'That link does not look right.',100:'That video is private or was removed.',101:'The owner of that video does not allow it on other websites. Try another one.',150:'The owner of that video does not allow it on other websites. Try another one.',153:'YouTube needs this page to be on a real https website.'}[n]||'YouTube could not play that video here.');
+async function ytOpen(id){
+ await ytLoad();if(YTP.id==id&&YTP.p)return;YTP.id=id;YTP.primed=false;YTP.st=-1;
+ if(YTP.p){YTP.p.cueVideoById(id);return}
+ await new Promise((ok,no)=>{const tm=setTimeout(()=>{YTP.id='';no('YouTube did not answer.')},15000);
+  const P=new YT.Player('yt',{width:'100%',height:'100%',videoId:id,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady(){clearTimeout(tm);YTP.p=P;ok()},onStateChange(e){YTP.st=e.data;YTP.on?.(e.data)},onError(e){YTP.fail?.(ytErr(e.data))}}})});
+}
+function ytVideo(off){let a=0,at=0,last=null,tgt=null,since=0,vol=null;const now=()=>performance.now()/1000;return{videoWidth:16,videoHeight:9,
+ get currentTime(){const raw=(YTP.p?.getCurrentTime?.()||0)-off,n=now();
+  if(tgt!=null){if(YTP.st!=1||Math.abs(raw-tgt)>1.5)return tgt;tgt=null;a=last=raw;at=n;return a}
+  if(YTP.st!=1){at=n;return a}
+  a+=n-at;at=n;if(raw!==last){last=raw;a=Math.abs(raw-a)>.18?raw:a+(raw-a)*.15}return a}, // YouTube reports the time in steps, so fill in between
+ set currentTime(t){tgt=Math.max(0,t);since=now();if(YTP.primed)YTP.p.seekTo(tgt+off,true)},
+ get stuck(){return tgt!=null&&now()-since>12},get ended(){return YTP.st==0&&tgt==null},
+ play(){since=now();YTP.p?.playVideo();return Promise.resolve()},pause(){if(YTP.primed)YTP.p?.pauseVideo()},
+ vol(x){if(IOS&&x<.3)x=0;x=Math.round(x*100);if(x===vol)return;vol=x;if(x){YTP.p.unMute();YTP.p.setVolume(x)}else YTP.p.mute()}}}
+function ytClip(o){ // builds a clip from {id,off,dur,lines:[[role,start,end]]}; also checks what the other phone sent
+ if(!o||!/^[\w-]{11}$/.test(o.id))return null;const off=clamp(+o.off||0,0,86400),dur=clamp(+o.dur||90,1,92);
+ const lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map((l,i)=>({r:l[0]==1?1:0,s:clamp(+l[1]||0,0,dur),e:clamp(+l[2]||0,0,dur),tx:'',mood:'',n:i})).filter(l=>l.e-l.s>.2&&l.e-l.s<13).sort((a,b)=>a.s-b.s);
+ return{own:true,yt:true,vid:o.id,off,dur,title:'YouTube clip',roles:[{n:'Voice A'},{n:'Voice B'}],lines,v:ytVideo(off)}}
+const ytPack=c=>({id:c.vid,off:c.off,dur:c.dur,lines:c.lines.map(l=>[l.r,+l.s.toFixed(2),+l.e.toFixed(2)])});
+let primeNo=0;
+// phones only let a video start after a tap on it, so get that tap once per video
+async function ytReady(c){
+ if(!c.yt||(YTP.primed&&YTP.id==c.vid))return true;const no=++primeNo;stopPlay();S.clip=c;S.idle=false;S.want=S.curtain=0;S.card='';
+ panel('<h2>Tap play on the video</h2><p>This wakes it up on this phone. If an ad shows, let it finish. The game stops the video when it is ready.</p>');
+ try{await ytOpen(c.vid);if(no!=primeNo)return null;
+  await new Promise((ok,bad)=>{YTP.fail=bad;const go=()=>{if(no!=primeNo)return bad('');if(YTP.st==1&&YTP.p.getDuration()>0&&YTP.p.getCurrentTime()>.05)ok();else setTimeout(go,150)};YTP.p.playVideo();go()});
+  YTP.primed=true;YTP.p.pauseVideo();return no==primeNo||null}
+ catch(e){if(e)toast(typeof e=='string'?e:'YouTube could not play that video.');if(no==primeNo){YTP.id=YTP.p?YTP.id:'';YTP.primed=false}return no==primeNo?false:null}
+ finally{YTP.fail=null}
+}
+
+/* Microphone: raw samples, so timing is exact and both phones can read it */
+let mic=null,micOK=null,level=0;
+async function micOn(){
+ if(mic)return true;const a=ac();
+ try{session('play-and-record');const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const s=a.createMediaStreamSource(st),p=a.createScriptProcessor(2048,1,1);mic={st,s,p,rec:null};
+  p.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);let q=0;for(let i=0;i<d.length;i+=4)q+=d[i]*d[i];level=Math.max(level*.8,Math.sqrt(q/(d.length/4)));const r=mic?.rec;if(r){if(r.t0==null)r.t0=a.currentTime-d.length/a.sampleRate;r.ch.push(new Float32Array(d))}};
+  s.connect(p);p.connect(a.destination);micOK=true;return true}
+ catch(e){micOK=false;mic=null;session('playback');return false}}
+function micOff(){if(!mic)return;mic.st.getTracks().forEach(t=>t.stop());try{mic.s.disconnect();mic.p.disconnect()}catch{}mic=null;level=0;session('playback')}
+function cut(rec,len){ // rec.mark = audio time when the line began
+ const sr=AC.sampleRate,all=new Float32Array(rec.ch.reduce((n,c)=>n+c.length,0));let o=0;for(const c of rec.ch){all.set(c,o);o+=c.length}
+ const lag=(AC.outputLatency||.03)+.05,st=(rec.mark+lag-rec.t0)*sr,n=Math.floor(len*SR),out=new Float32Array(n),k=sr/SR;
+ for(let i=0;i<n;i++){let s=0,q=0;const a=Math.floor(st+i*k),b=Math.max(a+1,Math.floor(st+(i+1)*k));for(let j=a;j<b;j++)if(j>=0&&j<all.length){s+=all[j];q++}out[i]=q?s/q:0}return out}
+function timing(a,d){const{v,mx}=envelope(a);if(mx<.006)return 0;const f=v.findIndex(x=>x>.16);let l=v.length-1;while(l>f&&v[l]<=.16)l--;const s=f/30,e=(l+1)/30;return Math.round(100*clamp(Math.max(0,Math.min(e,d)-s)/Math.max(e,d)*1.14))}
+
+/* Voice packing for the two-phone mode: 8-bit mu-law */
+function pack(a){let s='';for(let i=0;i<a.length;i++){const x=clamp(a[i],-1,1),y=Math.sign(x)*Math.log1p(255*Math.abs(x))/Math.log(256);s+=String.fromCharCode(Math.round((y+1)*127.5))}return btoa(s)}
+function unpack(b){const s=atob(b),o=new Float32Array(s.length);for(let i=0;i<s.length;i++){const y=s.charCodeAt(i)/127.5-1;o[i]=Math.abs(y)<.005?0:Math.sign(y)*(256**Math.abs(y)-1)/255}return o}
+
+/* ================= Two phones =================
+   A small shared key/value table. Inside Claude it lives in the page's own storage;
+   on a normal website the phones talk straight to each other through PeerJS. */
+const hosted=!!window.claude?.use;
+const Net={on:false,me:0,code:'',map:{},
+ async open(code,me){
+  this.close();Object.assign(this,{code,me,map:{},on:false});
+  if(hosted){
+   const db=await window.claude.use('db');if(!db)throw'Two-phone mode needs you to be signed in to Claude on this phone.';
+   this.col=db.collection('rooms/'+code+'/kv');
+   await new Promise((ok,no)=>{const tm=setTimeout(()=>no('The room did not answer. Check the connection and try again.'),12000);
+    this.off=this.col.onSnapshot(q=>{for(const c of q.docChanges())if(c.type!='removed')this.got(c.doc.id,c.doc.data(),true);if(!q.metadata.fromCache){clearTimeout(tm);ok()}},()=>{clearTimeout(tm);no('The room closed. Try again.');if(this.on)toast('Lost the room. Leave and join again.')})});
+  }else{
+   if(!window.Peer)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=window.PEER_SRC||'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';s.onload=ok;s.onerror=()=>no('No internet, so the phones cannot find each other.');document.head.append(s)});
+   const id='wrong-voices-'+code.toLowerCase(),opt=window.PEER_OPT||{};
+   await new Promise((ok,no)=>{const tm=setTimeout(()=>no(me?'No room called '+code+' answered.':'Could not open a room. Try again.'),15000),fin=()=>{clearTimeout(tm);ok()};
+    const P=this.peer=me?new Peer(opt):new Peer(id,opt);
+    const wire=c=>{c.on('open',()=>{if(!me&&this.conn&&this.conn!==c&&this.conn.open){c.send({k:'full'});setTimeout(()=>c.close(),500);return}this.conn=c;for(const k in this.map)if(this.mine(k))c.send({k,v:this.map[k]});if(me)fin()});
+     c.on('data',d=>{if(d?.k=='full'){no('That room already has two players.');return}if(d&&typeof d.k=='string')this.got(d.k,d.v)});c.on('close',()=>{if(this.conn===c&&this.on)toast('The other phone disconnected.')})};
+    P.on('open',()=>me?wire(P.connect(id,{reliable:true})):fin());P.on('connection',wire);P.on('disconnected',()=>{if(this.peer===P&&!P.destroyed)P.reconnect()});
+    P.on('error',e=>{clearTimeout(tm);if(e.type=='peer-unavailable')no('No room called '+code+'. Check the letters.');else if(e.type=='unavailable-id')no('That room is still open. Wait a moment and try again.');else no('The phones could not connect ('+e.type+').')})});
+  }
+  this.on=true;
+ },
+ mine(k){return k=='game'?this.me==0:k.split('-')[1]==this.me},
+ got(k,v,quiet){if(this.mine(k)&&this.on)return;this.map[k]=v;if(this.on)onNet(k,v)},
+ q:{},
+ put(k,v){this.map[k]=v;if(!this.on)return;if(!hosted){this.conn?.open&&this.conn.send({k,v});return}
+  const col=this.col,run=()=>col.doc(k).set(this.map[k]).catch(async e=>{if(e.code=='unavailable'){await new Promise(r=>setTimeout(r,500+Math.random()*500));return col.doc(k).set(this.map[k])}throw e}).catch(e=>toast(e.code=='invalid_argument'?'This account can look but not play. The page owner needs to share it with Editor access.':'Could not send to the other phone. Try again.'));
+  this.q[k]=(this.q[k]||Promise.resolve()).then(run)},
+ close(wipe){this.off?.();this.off=null;if(this.on&&hosted&&wipe)for(const k in this.map)if(this.mine(k))this.col.doc(k).delete().catch(()=>{});this.conn?.close();this.peer?.destroy();this.conn=this.peer=null;this.on=false;this.code='';this.map={}}};
+
+/* ================= Game ================= */
+let G={clip:0,style:'duet',swap:false,script:true,phase:'pick',id:0};
+let mode='one',names=store.get('names')||['Player 1','Player 2'],T=[{},{}],pts=[0,0],votes={},counted=0,meterTick=null;
+const me=()=>mode=='two'?Net.me:0, C=()=>clipOf(G.clip);
+const jobs=p=>C().lines.map((l,i)=>i).filter(i=>G.style=='versus'||(G.style=='solo'?p==0:(C().lines[i].r^(G.swap?1:0))==p));
+const owner=i=>G.style=='solo'?0:C().lines[i].r^(G.swap?1:0);
+const nPl=()=>G.style=='solo'?1:2, ready=p=>jobs(p).every(i=>T[p][i]);
+const score=p=>{const j=jobs(p);return Math.round(j.reduce((s,i)=>s+(T[p][i]?.sc||0),0)/Math.max(1,j.length))};
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,4500)}
+let acts={};
+function panel(html,a={},top){const p=$('#panel');p.innerHTML=html;p.className=top?'top':'';p.scrollTop=0;acts=a;meterTick=null;$('#count').textContent='';$('#live').hidden=true}
+$('#panel').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[k,v]=b.dataset.a.split(':');acts[k]?.(v,b)});
+function idle(c,cur=0){stopPlay();S.clip=c;S.t=0;S.idle=true;S.want=cur;S.card='';S.sub='';S.conf=0;if(c.own){c.v.currentTime=.1}}
+const setGame=o=>{Object.assign(G,o);if(mode=='two'&&Net.me==0)Net.put('game',{...G})};
+
+function home(){
+ primeNo++; micOff();Net.close(true);mode='one';pts=[0,0];$('#back').hidden=true;$('#roomtag').textContent='';idle(CLIPS[Math.floor(Math.random()*6)],.17);
+ const old=store.get('room');
+ panel(`<h2>The voices are missing. You do them.</h2>
+ <div class="mode"><button class="go" data-a="one"><b>One phone</b><span>Solo, or pass it between two</span></button><button data-a="two"><b>Two phones</b><span>Join with a room code</span></button></div>
+ ${old?`<button data-a="re">Go back to room ${esc(old.code)}</button>`:''}
+ <p class="small">Record your lines, watch the finished dub, vote for the best voice. Headphones make it sound better but you don't need them.</p>`,
+ {one(){start('one')},two(){start('two')},re(){start('two',old)}});
+}
+let after=null;
+async function start(m,old){ac();mode=m;after=()=>m=='two'?(old?enterRoom(old.code,old.me,true):lobby()):(G={clip:0,style:'duet',swap:false,script:true,phase:'pick',id:0},pick());
+ $('#back').hidden=false;if(micOK){after();return}store.set('resume',{m,old});micPage()}
+function micPage(){
+ panel(`<h2>Sound check</h2><p>The game records your voice only while the red Recording sign is on.</p>
+ <button class="go" data-a="mic">Turn on the microphone</button><button class="quiet" data-a="no">Play without a microphone</button>`,
+ {async mic(){const ok=await micOn();store.set('resume',null);if(!ok)return micFail();
+   panel(`<h2>Say something silly</h2><div class="meter"><i></i></div><p class="small">If the bar moves, you're ready.</p><button class="go" data-a="ok">Sounds good</button>`,{ok(){micOff();after()}});
+   const m=$('.meter i');meterTick=()=>{if(m.isConnected)m.style.width=clamp(level*500,0,100)+'%'}},
+  no(){store.set('resume',null);micOK=false;after()}});
+}
+function micFail(){panel(`<h2>No microphone here</h2><p>${hosted?'The Claude app keeps the microphone off. Open this page in Chrome or Safari to use your real voice, and allow the microphone when it asks.':window.isSecureContext?'Allow the microphone for this page in your browser settings, then try again.':'The microphone only works on an https address. See the note that came with the game.'}</p>
+ <button class="go" data-a="mic">Try again</button><button data-a="no">Type my lines instead</button><p class="small">Typed lines are spoken in cartoon gibberish.</p>`,
+ {async mic(){if(await micOn()){micOff();after()}else toast('Still no microphone.')},no(){after()}})}
+
+/* --- rooms --- */
+const link=()=>location.href.split(/[?#]/)[0]+'?room='+Net.code;
+function lobby(){
+ idle(S.clip,.17);const pre=hosted?'':(new URLSearchParams(location.search).get('room')||'');
+ panel(`<label class="small" for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" value="${esc(store.get('myname')||'')}" placeholder="Name on the credits">
+ <button class="go" data-a="host">Open a new room</button>
+ <div class="row"><input id="cd" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Room code" placeholder="Room code" value="${esc(pre)}"><button data-a="join">Join room</button></div>
+ <p class="small">${hosted?'Both phones open this same page. Voices are kept with this page while you play and deleted when you leave.':'Both phones open this same web address.'}</p>`,
+ {host(){const A='BCDFGHJKLMNPRSTVWXZ';enterRoom(Array.from({length:4},()=>A[Math.random()*A.length|0]).join(''),0)},
+  join(){const c=$('#cd').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c))return toast('The code is four letters.');enterRoom(c,1)}},true);
+ $('#nm').oninput=e=>store.set('myname',e.target.value);
+}
+async function enterRoom(code,who,again){
+ const nm=(store.get('myname')||'').trim()||['Player 1','Player 2'][who];let uid=store.get('uid');if(!uid)store.set('uid',uid=Math.random().toString(36).slice(2));
+ panel(`<h2>${who?'Joining':'Opening'} ${esc(code)}…</h2>`);
+ try{await Net.open(code,who);
+  if(who&&hosted){if(!Net.map['p-0'])throw'No room called '+code+'. Check the letters.';if(Net.map['p-1']&&Net.map['p-1'].uid!=uid)throw'That room already has two players.'}
+ }catch(e){Net.close();toast(typeof e=='string'?e:'Could not open the room.');return lobby()}
+ store.set('room',{code,me:who});$('#roomtag').textContent='Room '+code;T=[{},{}];votes={};pts=[0,0];names=['Player 1','Player 2'];names[who]=nm;
+ G={clip:0,style:'duet',swap:false,script:true,phase:'pick',id:0};if(again&&Net.map.game){G={...G,...Net.map.game};if(G.clip==='yt'&&!(YTC=ytClip(G.yt)))G.clip=0}
+ Net.put('p-'+who,{name:nm,uid});if(who==0)setGame({});
+ for(const k in Net.map)if(!Net.mine(k))onNet(k,Net.map[k],true);
+ if(again)for(const k in Net.map)if(Net.mine(k)&&k[0]=='t')onTake(k,Net.map[k]);
+ if(G.phase=='rec')recStart(me());else if(G.phase=='show')show();else pick();
+}
+function onTake(k,v){const[,p,i]=k.split('-');if(!v||v.r!==G.id||typeof v.b!='string')return;const a=unpack(v.b);T[+p][+i]={buf:toBuf(a),env:envelope(a).v,txt:String(v.txt||'').slice(0,120),sc:clamp(+v.sc||0,0,100)}}
+function onNet(k,v,boot){
+ if(!v)return;const o=1-Net.me;
+ if(k=='p-'+o){const was=names[o];names[o]=String(v.name||'').slice(0,14)||'Friend';Net.joined=true;if(!boot){if(was!=names[o])toast(names[o]+' is here!');if(G.phase=='pick')pick()}}
+ else if(k=='game'&&Net.me==1){const p=G.phase,id=G.id;const ok=['pick','rec','show'].includes(v.phase);if(v.clip==='yt'&&JSON.stringify(v.yt)!=JSON.stringify(G.yt))YTC=ytClip(v.yt);G={clip:v.clip==='yt'&&YTC?'yt':clamp(v.clip|0,0,CLIPS.length-1),yt:v.yt,style:v.style=='versus'?'versus':'duet',swap:!!v.swap,script:!!v.script,phase:ok?v.phase:'pick',id:+v.id||0};
+  if(G.id!=id){T=[{},{}];votes={};for(const q in Net.map)if(q[0]=='t')onTake(q,Net.map[q])}
+  if(boot)return;if(G.phase=='pick')pick();else if(G.phase=='rec'&&(p!='rec'||G.id!=id))recStart(1);else if(G.phase=='show'&&p!='show')show()}
+ else if(k[0]=='t'){onTake(k,v);if(waiting)wait()}
+ else if(k[0]=='v'&&v.r===G.id){votes[o]=v.v==1?1:0;if(voting)result()}
+}
+
+/* --- choose a scene --- */
+let waiting=false,voting=false;
+const ytTile=()=>`<button data-a="yt" aria-pressed="${G.clip==='yt'}"><canvas data-yt width="248" height="198"></canvas><span>Paste a YouTube link</span></button>`;
+function pick(){
+ primeNo++; waiting=voting=false;micOff();if(S.clip!==C()||!S.idle)idle(C());S.want=0;S.card='';S.conf=0;
+ const two=mode=='two',host=!two||Net.me==0,c=C();
+ if(!host){panel(`<h2>${esc(c.title)}</h2><p>${esc(names[0])} is choosing the scene.</p><p><b>${G.style=='versus'?'You both dub every voice.':'You play '+esc(c.roles[G.swap?0:1].n)+'.'}</b></p><button data-a="see">Watch it first</button>`,{see:preview});return}
+ const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-a="${k}:${v}" aria-pressed="${String(G[k])==v}">${l}</button>`).join('')}</div>`;
+ const wait2=two&&!Net.joined;
+ panel(`${wait2?`<p class="big code">${esc(Net.code)}</p><p style="text-align:center">Open this page on the other phone and join with this code.</p>${hosted?'':'<button data-a="inv">Send invite link</button>'}`:''}
+ <div class="clips">${hosted?'':ytTile()}${CLIPS.map((k,i)=>`<button data-a="clip:${i}" aria-pressed="${G.clip===i}"><canvas width="248" height="198"></canvas><span>${k.title}</span></button>`).join('')}${two?'':`<button data-a="own" aria-pressed="${G.clip==='own'}"><canvas width="248" height="198"></canvas><span>Use my own video</span></button>`}${hosted?ytTile():''}</div>
+ ${seg('style',two?[['duet','Duet'],['versus','Battle']]:[['duet','Duet'],['versus','Battle'],['solo','Solo']])}
+ <p class="small">${{duet:'Two players, one role each.',versus:'Two players dub the same scene. Best version wins.',solo:'One player does every voice.'}[G.style]}</p>
+ ${two?'':`<div class="cast"><label>${G.style=='versus'?'First':G.style=='solo'?'All voices':esc(c.roles[G.swap?1:0].n)}<input id="n0" maxlength="14" autocomplete="off" value="${esc(names[0])}"></label>${G.style=='solo'?'':`<label>${G.style=='versus'?'Second':esc(c.roles[G.swap?0:1].n)}<input id="n1" maxlength="14" autocomplete="off" value="${esc(names[1])}"></label>`}</div>`}
+ ${two&&G.style=='duet'?`<p><b>You: ${esc(c.roles[G.swap?1:0].n)}.</b> ${esc(names[1])}: ${esc(c.roles[G.swap?0:1].n)}.</p>`:''}
+ ${c.own?'':seg('script',[['true','Read the script'],['false','Make it up']])}
+ <div class="row"><button data-a="see">Watch it first</button>${G.style=='duet'?'<button data-a="swap">Swap roles</button>':''}</div>
+ <button class="go stick" data-a="go" ${wait2?'disabled':''}>${wait2?'Waiting for player 2':'Start recording'}</button>`,
+ {clip(i){setGame({clip:+i});pick()},yt(){hosted?ytNo():G.clip==='yt'&&YTC?edit(YTC):YTC?(setGame({clip:'yt',yt:ytPack(YTC)}),pick()):ytPage()},own(){OWN&&G.clip!=='own'?(G.clip='own',pick()):$('#file').click()},
+  style(v){setGame({style:v});pick()},script(v){setGame({script:v=='true'});pick()},swap(){setGame({swap:!G.swap});pick()},see:preview,
+  async inv(){try{if(navigator.share)await navigator.share({title:'Wrong Voices',text:'Join my dubbing room '+Net.code,url:link()});else{await navigator.clipboard.writeText(link());toast('Link copied.')}}catch{}},
+  go(){T=[{},{}];votes={};setGame({phase:'rec',id:Date.now()});recStart(0)}},true);
+ const keep=pick.x||0;const cl=$('.clips');cl.scrollLeft=keep;cl.onscroll=()=>pick.x=cl.scrollLeft;
+ const old=g;[...document.querySelectorAll('.clips canvas')].sort((a,b)=>('yt'in a.dataset)-('yt'in b.dataset)).forEach((k,i)=>{g=k.getContext('2d');g.scale(248/720,248/720);g.translate(0,-140);if(CLIPS[i])drawScene(CLIPS[i],CLIPS[i].lines[1].s+.3,[0,.7],true);else{const q='yt'in k.dataset?'#2b0711':'#1d3fe0';sky(q,q);sh('#fff',()=>rr(170,270,380,300,40),14);sh(q,()=>{g.moveTo(310,340);g.lineTo(310,500);g.lineTo(440,420);g.closePath()},10)}});g=old;
+ for(const i of[0,1]){const e=$('#n'+i);if(e)e.oninput=()=>{names[i]=e.value.trim()||'Player '+(i+1);store.set('names',names)}}
+}
+async function preview(_,b){if(C().yt&&!(YTP.primed&&YTP.id==C().vid)){if(await ytReady(C())!==null)pick();return}
+ if(run){idle(C());b&&(b.textContent='Watch it first');return}if(b)b.textContent='Stop';const c=C();
+ play({clip:c,music:.7,duck:false,voice:c.own?null:i=>({...guide(c,i),txt:''}),subs:true,script:G.script,done(){idle(c);if(b?.isConnected)b.textContent='Watch it first'}})}
+
+/* --- record --- */
+async function recStart(p){
+ waiting=voting=false;for(let k;(k=await ytReady(C()))!==true;){if(k===null)return;await retryYT()}
+ idle(C());
+ if(micOK){if(!await micOn())toast('The microphone stopped working. You can type your lines.')}
+ rec(p,jobs(p).find(i=>!T[p][i])??jobs(p)[0]);
+}
+function rec(p,i){
+ const j=jobs(p),k=j.indexOf(i),c=C(),l=c.lines[i],d=l.e-l.s,lead=1.8;let tk=T[p][i],busy=false,typing=!micOK&&!tk,fx=rec.fx||'none';
+ const who=mode=='two'?'You are':esc(names[p])+' is',txt=G.script&&l.tx?l.tx:'Make something up!';
+ const send=()=>{if(mode=='two')Net.put('take-'+p+'-'+i,{r:G.id,b:pack(tk.a),txt:tk.txt,sc:tk.sc})};
+ const make=(a0,text,sc)=>{const a=FX[fx][1](a0);tk=T[p][i]={raw:a0,a,buf:toBuf(a),env:envelope(a).v,txt:text,sc}};
+ const draw=()=>{
+  panel(`<div class="dots">${j.map((q,n)=>`<i class="${n==k?'on':T[p][q]?'ok':''}"></i>`).join('')}</div>
+  <p><b>${who} ${esc(c.roles[l.r].n)}</b><span class="small"> · line ${k+1} of ${j.length}${G.script&&l.tx||!l.mood?'':' · mood: '+l.mood}</span></p>
+  ${typing?`<textarea id="ty" rows="2" maxlength="90" placeholder="Type what they say">${esc(tk?.txt||'')}</textarea>`:`<p class="line" style="--c:${COL[l.r]}">${esc(tk?.txt||txt)}</p>`}
+  <div class="cue" style="--c:${COL[l.r]}"><i style="left:${lead/(lead+d+.5)*100}%;width:${d/(lead+d+.5)*100}%"></i>${tk?tk.env.map((v,n)=>n%2?'':`<s style="left:${(lead+n/30)/(lead+d+.5)*100}%;height:${v*100}%"></s>`).join(''):''}<b style="left:0"></b></div>
+  ${typing?`<button class="go" data-a="use">Say it</button>${micOK?'<button class="quiet" data-a="voice">Use the microphone</button>':''}`
+  :tk&&tk.raw?`<p><b>${tk.txt?'Typed line ready':tk.sc?'Timing '+tk.sc+'%':'We heard nothing. Try again, closer to the mic.'}</b></p>
+   <div class="chips">${Object.entries(FX).map(([q,f])=>`<button data-a="fx:${q}" aria-pressed="${fx==q}">${f[0]}</button>`).join('')}</div>
+   <div class="row"><button data-a="${tk.txt?'type':'rec'}">Redo</button><button data-a="hear">Hear it</button></div><button class="go stick" data-a="next">${k<j.length-1?'Next line':'Finish'}</button>`
+  :`<button class="rec" data-a="rec">Record</button><div class="row"><button data-a="pace">Hear the pace</button><button data-a="type">Type instead</button></div>`}
+  ${k?'<button class="quiet" data-a="prev">Back one line</button>':''}`,A,true);
+ };
+ const seg=(o)=>{const w=lead+d+.5;return play({clip:c,from:l.s-lead,to:l.e+.5,script:false,...o,onT(t){const P=(t-l.s+lead)/w,b=$('.cue b');if(b)b.style.left=clamp(P)*100+'%';$('.line')?.style.setProperty('--p',clamp((t-l.s)/d));o.onT?.(t)}})};
+ const rest=()=>{S.t=l.s+.05;S.lv=[0,0]};
+ const A={
+  async rec(){if(busy)return;ac();if(!mic&&!await micOn()){typing=true;toast('No microphone. Type the line instead.');return draw()}
+   busy=true;tk=null;draw();document.querySelectorAll('#panel button').forEach(b=>b.disabled=true);const r=mic.rec={ch:[],t0:null,mark:null};
+   seg({music:.22,voice:q=>q!=i&&T[p][q],onT(t){const n=Math.ceil((l.s-t)/.6);$('#count').textContent=t<l.s&&n<4?n:'';$('#live').hidden=t<l.s-.05;if(r.mark==null&&t>=l.s)r.mark=AC.currentTime-(t-l.s)},
+    done(){if(mic)mic.rec=null;busy=false;let a=r.ch.length&&r.mark!=null?cut(r,d+.45):new Float32Array(SR*d);const sc=timing(a,d);make(sc?normal(a):a,'',sc);send();rest();draw()}})},
+  pace(){seg({music:.5,duck:false,voice:c.own?null:q=>q==i&&guide(c,i),done:rest})},
+  hear(){seg({music:.7,voice:q=>T[p][q],subs:true,done:rest})},
+  fx(v){rec.fx=fx=v;make(tk.raw,tk.txt,tk.sc);send();draw();A.hear()},
+  type(){stopPlay();rest();typing=true;draw();$('#ty').focus()},voice(){typing=false;tk=null;draw()},
+  use(){const v=$('#ty').value.trim();if(!v)return toast('Type a few words first.');const n=v.length/14+.55;make(babble(v,Math.min(d,Math.max(.6,n)),[125,240][l.r]),v,Math.round(100*clamp(Math.min(n,d)/Math.max(n,d)*1.1)));typing=false;send();draw();A.hear()},
+  prev(){rec(p,j[k-1])},
+  next(){stopPlay();if(k<j.length-1)rec(p,j[k+1]);else fin(p)}
+ };
+ stopPlay();S.clip=c;S.idle=false;S.want=0;if(c.own)c.v.currentTime=l.s+.05;rest();draw();
+}
+function fin(p){
+ const miss=jobs(p).find(i=>!T[p][i]);if(miss!=null)return rec(p,miss);
+ if(mode=='two')return wait();
+ if(p==0&&nPl()==2&&!ready(1)){idle(C());S.want=1;S.card='Pass the phone to '+names[1];
+  panel(`<h2>${esc(names[1])}, you're up</h2><p>${G.style=='versus'?'You dub the same scene. No peeking at what you have to beat.':'You play '+esc(C().roles[G.swap?0:1].n)+'. '+esc(names[0])+"'s lines stay secret until the premiere."}</p><button class="go" data-a="go">I'm ${esc(names[1])}</button>`,{go(){S.card='';recStart(1)}});return}
+ premiere();
+}
+function wait(){
+ waiting=true;micOff();const o=1-Net.me,j=jobs(o),n=j.filter(i=>T[o][i]).length,all=n==j.length;idle(C());S.want=1;S.card=all?'Ready!':'';
+ panel(`<h2>${all?'Both dubs are in':'Your lines are in'}</h2><div class="bar" style="--c:${COL[o]}"><p><span>${esc(names[o])}</span><span>${n} of ${j.length} lines</span></p><div><i style="width:${n/j.length*100}%"></i></div></div>
+ ${all?Net.me==0?'<button class="go" data-a="go">Start the premiere</button>':`<p>${esc(names[0])} starts the premiere.</p>`:''}<button data-a="re">Fix my lines</button>`,
+ {go(){setGame({phase:'show'});show()},re(){waiting=false;recStart(me())}});
+}
+function premiere(){micOff();idle(C());S.want=1;S.card='The premiere';panel(`<h2>${esc(C().title)}</h2><p>All lines are recorded. Turn the sound up.</p><button class="go" data-a="go">Open the curtain</button>`,{go(){show()}})}
+
+/* --- premiere, vote, result --- */
+let filming=null,movie=null;
+async function show(again){
+ waiting=voting=false;micOff();const id=G.id;if(!again)movie=null;for(let k;(k=await ytReady(C()))!==true;){if(k===null)return;await retryYT()}
+ for(let n=0;n<40&&![0,1].slice(0,nPl()).every(ready);n++)await new Promise(r=>setTimeout(r,250));if(G.id!=id)return;
+ const c=C(),rounds=G.style=='versus'?[0,1]:[-1];panel(`<h2>${esc(c.title)}</h2>${c.yt?'<p class="big" id="ysub" style="font-size:24px;min-height:52px"></p>':''}<p>${filming?'Filming your dub. Keep this page open until it ends.':'Enjoy the show.'}</p>${mode=='two'&&!filming?'<button data-a="mute">Mute this phone</button><p class="small">In the same room? Let one phone do the sound.</p>':''}<button class="quiet" data-a="skip">Skip</button>`,
+  {mute(_,b){const m=master.quiet=!master.quiet;try{m?master.disconnect(AC.destination):master.connect(AC.destination)}catch{}b.textContent=m?'Unmute this phone':'Mute this phone'},skip(){stopPlay();end()}});
+ let n=0;const end=()=>{if(master.quiet){master.connect(AC.destination);master.quiet=false}S.want=1;S.sub='';S.card='';if(filming){filming.stop();return}again||voted()?result():vote()};
+ const step=()=>{if(n>=rounds.length)return end();const v=rounds[n++];S.clip=c;S.idle=false;S.t=0;if(c.own)c.v.currentTime=0;S.want=1;S.curtain=Math.max(S.curtain,.9);S.card=v<0?c.title:names[v]+"'s version";
+  play({clip:c,from:-2.4,music:.55,subs:true,script:G.script,voice:i=>T[v<0?owner(i):v][i],onT(t){if(t>-.9){S.want=0;S.card=''}},done:step})};step();
+}
+const voted=()=>nPl()==1||votes[me()]!=null;
+function vote(){
+ idle(C());S.want=1;S.card='Best voice?';voting=true;
+ panel(`<h2>Who had the best voice?</h2><div class="row">${[0,1].map(p=>`<button class="go" style="background:${COL[p]};min-height:72px" data-a="v:${p}">${esc(names[p])}</button>`).join('')}</div><p class="small">${mode=='two'?'Each phone gets a vote. Voting for yourself is allowed, and will be judged.':'Decide together, then tap a name.'}</p>`,
+ {v(p){votes[me()]=+p;if(mode=='two')Net.put('vote-'+Net.me,{r:G.id,v:+p});result()}});
+}
+function result(){
+ const one=nPl()==1,two=mode=='two',c=C();voting=true;
+ if(!one&&votes[me()]==null)return;
+ const waitV=two&&votes[1-Net.me]==null,split=two&&!waitV&&votes[0]!=votes[1],best=one||waitV||split?null:votes[me()];
+ const tot=p=>score(p)+(best===p?25:0);
+ if(!waitV&&counted!=G.id){counted=G.id;for(let p=0;p<nPl();p++)pts[p]+=tot(p)}
+ S.want=0;S.idle=true;S.sub='';S.card=waitV?'':one?'Dub score '+score(0):best==null?'Split vote!':names[best]+' wins best voice!';S.conf=waitV?0:7;
+ const host=!two||Net.me==0;
+ panel(`<h2>${waitV?'Waiting for '+esc(names[1-Net.me])+"'s vote":one?score(0)>84?'Right on the lips':score(0)>55?'Close enough for TV':'Gloriously out of sync':best==null?'Nobody can agree':esc(names[best])+' takes it'}</h2>
+ ${Array.from({length:nPl()},(_,p)=>`<div class="bar" style="--c:${COL[p]}"><p><span>${esc(names[p])}</span><span>Timing ${score(p)}%${best===p?' +25':''} · ${pts[p]} points</span></p><div><i style="width:${score(p)}%"></i></div></div>`).join('')}
+ <div class="row"><button data-a="again">Watch again</button>${canFilm&&!c.yt?movie?'<button data-a="save">Save the video</button>':'<button data-a="film">Make a video</button>':''}</div>
+ ${host?`<div class="row">${G.style=='duet'?'<button data-a="swap">Swap roles, same scene</button>':''}<button class="go" data-a="new">New scene</button></div>`:`<p>${esc(names[0])} picks what's next.</p>`}`,
+ {again(){show(true)},film,save,new(){const i=typeof G.clip=='number'?(G.clip+1)%CLIPS.length:G.clip;setGame({clip:i,phase:'pick'});pick()},swap(){T=[{},{}];votes={};setGame({swap:!G.swap,phase:'rec',id:Date.now()});recStart(0)}},true);
+}
+
+/* --- save the dub as a video --- */
+const MIME=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder?.isTypeSupported?.(m));
+let dl=null,canFilm=!!MIME&&!!cv.captureStream;
+if(hosted&&canFilm){canFilm=false;window.claude.use('downloads').then(d=>{dl=d;canFilm=!!d})}
+function film(){
+ const st=new MediaStream([...cv.captureStream(30).getVideoTracks(),...(ac(),tape.stream.getAudioTracks())]),r=new MediaRecorder(st,{mimeType:MIME,videoBitsPerSecond:2500000}),ch=[];
+ r.ondataavailable=e=>e.data.size&&ch.push(e.data);r.onstop=()=>{filming=null;movie=new Blob(ch,{type:MIME.split(';')[0]});result()};r.onerror=()=>{filming=null;toast('This phone could not make the video.');result()};
+ filming=r;r.start(1000);show(true);
+}
+async function save(){
+ const name='wrong-voices-'+(C().id||'my-video')+(MIME.includes('mp4')?'.mp4':'.webm');
+ try{if(hosted){await dl.save({filename:name,data:movie});return toast('Saved.')}
+  const f=new File([movie],name,{type:movie.type});if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]});
+  const a=document.createElement('a');a.href=URL.createObjectURL(movie);a.download=name;a.click()}
+ catch(e){if(e?.name!='AbortError'&&e?.code!='declined')toast('Could not save it here. Open the page in Chrome or Safari and try again.')}
+}
+
+/* --- own video --- */
+$('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const v=$('#vid');ac();if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);
+ v.onloadedmetadata=()=>{const d=Math.min(90,v.duration||0);if(!d||!v.videoWidth)return toast('This phone cannot play that video.');for(const k of[...guides.keys()])if(k.startsWith('own'))guides.delete(k);
+  OWN={own:true,title:'My video',v,max:d,dur:d,roles:[{n:'Voice A'},{n:'Voice B'}],lines:[]};if(v.duration>90)toast('Using the first 90 seconds.');edit(OWN)};
+ v.onerror=()=>v.src&&toast('This phone cannot play that video.')};
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const secs=x=>{x=String(x).trim();const h=x.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);if(h&&x)return(+h[1]||0)*3600+(+h[2]||0)*60+(+h[3]||0);const p=x.split(':').map(Number);return p.length>1&&p.length<4&&p.every(n=>n>=0)?p.reduce((a,b)=>a*60+b,0):null};
+function ytParse(x){const m=x.trim().match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/);if(!m||!/youtu\.?be/.test(x))return null;const t=x.match(/[?&#](?:t|start)=([\dhms]+)/);return{id:m[1],off:t?secs(t[1])||0:0}}
+const retryYT=()=>new Promise(ok=>panel('<h2>The video is not ready</h2><p>Check the connection, then try again.</p><button class="go" data-a="go">Try again</button>',{go(){ok(true)}}));
+function ytNo(){panel('<h2>YouTube is blocked here</h2><p>Pages inside Claude cannot show YouTube. Put the index.html file on your own website and this button works there.</p><p>Here you can still use a video saved on your phone.</p><button class="go" data-a="b">Back to scenes</button>',{b:pick})}
+function ytPage(){
+ panel(`<h2>Paste a YouTube link</h2><input id="yl" inputmode="url" autocomplete="off" aria-label="YouTube link" placeholder="https://youtu.be/…"><div class="cast"><label>Start at<input id="ys" autocomplete="off" placeholder="0:00"></label></div>
+ <p class="small">You get up to 90 seconds from the start time. Some videos do not allow playing on other websites.</p><button class="go" data-a="go">Get the clip</button><button class="quiet" data-a="b">Back to scenes</button>`,
+ {b:pick,async go(){const o=ytParse($('#yl').value),t=$('#ys').value.trim(),at0=t?secs(t):null;if(!o)return toast('That is not a YouTube video link.');if(t&&at0==null)return toast('Write the start time like 1:25.');
+   const c=ytClip({...o,off:at0??o.off,lines:[]});const k=await ytReady(c);if(!k){if(k===false)ytPage();return}
+   const left=YTP.p.getDuration()-c.off;if(left<2){toast('The video ends before that start time.');return ytPage()}
+   c.max=c.dur=Math.min(90,left);YTC=c;edit(c)}},true);
+ $('#yl').oninput=e=>{const o=ytParse(e.target.value);if(o?.off&&!$('#ys').value)$('#ys').value=mmss(o.off)};
+}
+async function edit(c){
+ if(c.yt){const k=await ytReady(c);if(!k){if(k===false)pick();return}}
+ let hold=null;c.dur=c.max||c.dur;idle(c);S.idle=false;
+ const tl=()=>{const e=$('.tl');if(!e)return;e.innerHTML=c.lines.map(l=>`<i style="background:${COL[l.r]};top:${l.r?30:2}px;left:${l.s/c.dur*100}%;width:${(l.e-l.s)/c.dur*100}%"></i>`).join('')+'<b></b>';$('[data-a=ok]').disabled=!c.lines.length;$('[data-a=undo]').disabled=!c.lines.length};
+ panel(`<h2>Mark who talks when</h2><p>Play the video. Hold a button for as long as that character speaks. The original voice is muted there.</p>
+ <div class="tl"></div><div class="row"><button class="hold" id="h0" style="background:${COL[0]}">Hold: Voice A</button><button class="hold" id="h1" style="background:${COL[1]}">Hold: Voice B</button></div>
+ <div class="row"><button data-a="play">Play</button><button data-a="undo">Undo last</button></div><button class="go" data-a="ok">Use these lines</button>${c.yt?'<button class="quiet" data-a="nl">Different link</button>':''}`,
+ {play(_,b){if(run){stopPlay();b.textContent='Play';return}b.textContent='Stop';play({clip:c,duck:false,music:1,onT(t){const m=$('.tl b');if(m)m.style.left=t/c.dur*100+'%'},done(){release();if(b.isConnected)b.textContent='Play'}})},
+  undo(){const n=c.lines.reduce((a,l,i)=>l.n>c.lines[a].n?i:a,0);c.lines.splice(n,1);tl()},nl(){stopPlay();ytPage()},ok(){stopPlay();c.max=c.dur;c.dur=Math.min(c.max,Math.max(...c.lines.map(l=>l.e))+1.5);setGame(c.yt?{clip:'yt',yt:ytPack(c)}:{clip:'own'});S.clip=CLIPS[0];S.idle=false;pick()}},true);
+ const release=()=>{if(!hold)return;const h=hold;hold=null;const e=Math.min(c.dur,run?S.t:h.last);let s=h.s;for(const l of c.lines)if(s<l.e&&e>l.s)return toast('Those lines overlap. Undo one first.');if(e-s<.35)return toast('Hold it a little longer.');c.lines.push({r:h.r,s,e:Math.min(e,s+12),tx:'',mood:'',n:Date.now()});c.lines.sort((a,b)=>a.s-b.s);guides.clear();tl()};
+ for(const r of[0,1]){const b=$('#h'+r);b.onpointerdown=e=>{e.preventDefault();if(!run)return toast('Press Play first.');b.setPointerCapture(e.pointerId);hold={r,s:S.t,last:S.t}};b.onpointerup=b.onpointercancel=release;b.oncontextmenu=e=>e.preventDefault()}
+ meterTick=()=>{if(hold)hold.last=S.t};tl();
+}
+
+$('#back').onclick=()=>{primeNo++;$('#back').hidden=true;stopPlay();store.set('room',null);filming=null;home()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AC&&AC.state!='running')AC.resume().catch(()=>{})});
+document.addEventListener('pointerdown',()=>{if(AC&&AC.state!='running')AC.resume().catch(()=>{})},true);
+window.WV={get G(){return G},get T(){return T},S,Net,get run(){return run}};
+
+home();requestAnimationFrame(frame);
+const rs=store.get('resume');if(rs){store.set('resume',null);mode=rs.m;after=()=>rs.m=='two'?(rs.old?enterRoom(rs.old.code,rs.old.me,true):lobby()):pick();$('#back').hidden=false;micPage()}
+else if(!hosted&&/[?&]room=/.test(location.search)){toast('You have an invite. Tap Two phones, then Join room.')}
+}
+</script>
+</body>
+</html>
